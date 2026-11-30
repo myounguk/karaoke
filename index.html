@@ -3,451 +3,823 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>우리집 무선 노래방 시스템</title>
-    <!-- 유튜브 공식 API & 초고속 통신 라이브러리 -->
-    <script src="https://www.youtube.com/iframe_api"></script>
+    <title>우리집 노래방 (Home Karaoke)</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Paho MQTT Client CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background-color: #000; color: #fff; text-align: center; overflow-x: hidden; }
-        
-        /* 1. 모드 선택 */
-        #modeSelection { padding: 40px 20px; max-width: 500px; margin: 0 auto; }
-        .mode-btn { width: 100%; padding: 22px; margin: 15px 0; border-radius: 14px; border: none; font-size: 1.2rem; font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
-        .btn-screen { background: linear-gradient(135deg, #ff0055, #ff5500); color: white; }
-        .btn-remote { background: linear-gradient(135deg, #0072ff, #00c6ff); color: white; }
-        .mode-desc { font-size: 0.85rem; font-weight: normal; opacity: 0.9; }
-
-        /* ================= 📺 1번 태블릿 (모니터) ================= */
-        #screenView { display: none; width: 100vw; height: 100vh; background: #000; position: relative; }
-        .screen-header { position: absolute; top: 12px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: center; z-index: 20; pointer-events: none; }
-        .room-badge { background: rgba(0,0,0,0.85); border: 2px solid #ff0055; padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 1.1rem; color: #00ffcc; pointer-events: auto; }
-        .screen-queue-badge { background: rgba(0,0,0,0.85); padding: 8px 18px; border-radius: 20px; font-size: 0.95rem; color: #ffbb00; font-weight: bold; }
-        
-        #playerWrapper { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
-        #playerWrapper iframe, #playerWrapper div#player { width: 100%; height: 100%; border: none; }
-        
-        /* 태블릿 대기 화면 */
-        .standby-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(circle, #222 0%, #0d0d0d 100%); padding: 20px; }
-        .standby-pin { font-size: 5rem; font-weight: 900; color: #00ffcc; letter-spacing: 8px; margin: 15px 0; text-shadow: 0 0 25px rgba(0,255,204,0.6); }
-
-        /* ================= 📱 2번 휴대폰 (리모컨) ================= */
-        #remoteView { display: none; max-width: 600px; margin: 0 auto; padding: 15px; text-align: left; padding-bottom: 70px; background: #121212; min-height: 100vh; }
-        .remote-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #222; padding: 10px 14px; border-radius: 10px; border: 1px solid #333; }
-        .remote-status { font-size: 0.85rem; color: #00ffcc; font-weight: bold; }
-        .skip-btn { background: #ff4444; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; font-size: 0.85rem; cursor: pointer; }
-
-        .search-box { display: flex; gap: 8px; margin-bottom: 10px; }
-        input[type="text"] { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #333; background: #222; color: #fff; font-size: 1rem; outline: none; }
-        .search-btn { padding: 12px 18px; background: #ff0055; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
-
-        .filters { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
-        .filter-btn { background: #222; color: #aaa; border: 1px solid #444; padding: 6px 14px; border-radius: 16px; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
-        .filter-btn.active { background: #0072ff; color: #fff; border-color: #0072ff; font-weight: bold; }
-
-        .tabs { display: flex; border-bottom: 2px solid #333; margin-bottom: 12px; }
-        .tab-btn { flex: 1; background: none; border: none; color: #888; padding: 10px 0; font-size: 0.95rem; font-weight: bold; cursor: pointer; text-align: center; }
-        .tab-btn.active { color: #00c6ff; border-bottom: 2px solid #00c6ff; margin-bottom: -2px; }
-
-        .music-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
-        .music-item { display: flex; align-items: center; justify-content: space-between; background: #1c1c1c; padding: 10px; border-radius: 8px; }
-        .music-item img { width: 75px; height: 45px; object-fit: cover; border-radius: 4px; margin-right: 10px; }
-        .music-info { flex: 1; overflow: hidden; margin-right: 8px; }
-        .music-title { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #eee; }
-
-        .btn-group { display: flex; gap: 5px; }
-        .act-btn { border: none; padding: 7px 12px; border-radius: 5px; font-size: 0.8rem; cursor: pointer; font-weight: bold; }
-        .btn-play { background: #28a745; color: white; }
-        .btn-reserve { background: #ffbb00; color: #111; }
-        .btn-del { background: #555; color: white; }
-
-        /* PIN 입력 팝업 */
-        #pinModal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; }
-        .pin-card { background: #222; padding: 25px; border-radius: 15px; width: 85%; max-width: 350px; border: 1px solid #444; }
-        .pin-card input { width: 100%; font-size: 2.2rem; text-align: center; letter-spacing: 8px; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid #555; background: #111; color: #00ffcc; outline: none; }
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            touch-action: manipulation;
+        }
+        .karaoke-gradient {
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #3b82f6 100%);
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Pulse Animation for Active Playing */
+        @keyframes activePulse {
+            0%, 100% { border-color: rgba(236, 72, 153, 0.8); box-shadow: 0 0 15px rgba(236, 72, 153, 0.5); }
+            50% { border-color: rgba(139, 92, 246, 0.8); box-shadow: 0 0 25px rgba(139, 92, 246, 0.8); }
+        }
+        .playing-glow {
+            animation: activePulse 2s infinite;
+        }
     </style>
 </head>
-<body>
+<body class="min-h-screen flex flex-col font-sans select-none">
 
-    <!-- 1. 초기 모드 선택 화면 -->
-    <div id="modeSelection">
-        <h1 style="color:#ff0055; margin-bottom: 8px;">🎤 우리집 노래방</h1>
-        <p style="color:#888; font-size:0.9rem; margin-bottom: 25px;">기기 역할을 선택하세요</p>
-
-        <button class="mode-btn btn-screen" onclick="startScreenMode()">
-            📺 1번 태블릿 (모니터 화면)
-            <span class="mode-desc">가사 화면 송출 + 블루투스 스피커 연결용</span>
-        </button>
-
-        <button class="mode-btn btn-remote" onclick="openPinModal()">
-            📱 2번 휴대폰 (무선 리모컨)
-            <span class="mode-desc">노래 검색, 예약, 다음곡 조작용</span>
-        </button>
-    </div>
-
-    <!-- 2. 📺 1번 태블릿 모니터 모드 -->
-    <div id="screenView">
-        <div class="screen-header">
-            <div class="room-badge">방 번호: <span id="screenPinDisplay">0000</span></div>
-            <div class="screen-queue-badge" id="screenQueueBadge">예약: 0곡</div>
+    <!-- Top Navigation Header -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-50 px-4 py-3 flex justify-between items-center">
+        <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-microphone-lines text-pink-500 text-xl"></i>
+            <span class="font-extrabold text-lg tracking-wider bg-clip-text text-transparent karaoke-gradient">HOME KARAOKE</span>
         </div>
-        
-        <!-- 유튜브 플레이어 영역 -->
-        <div id="playerWrapper">
-            <div id="player"></div>
-        </div>
-
-        <!-- 대기 화면 -->
-        <div class="standby-screen" id="standbyScreen">
-            <h2 style="color:#fff;">🎤 노래방 준비 완료</h2>
-            <div class="standby-pin" id="bigPinDisplay">0000</div>
-            <p style="color:#aaa; font-size:1.05rem;">휴대폰 리모컨에 위 <span style="color:#00ffcc;">4자리 번호</span>를 입력하세요</p>
-            <p style="color:#ff0055; font-size:0.9rem; margin-top:15px;">블루투스 스피커를 태블릿에 연결하세요 🔊</p>
-        </div>
-    </div>
-
-    <!-- 3. 📱 2번 휴대폰 리모컨 모드 -->
-    <div id="remoteView">
-        <div class="remote-top">
-            <div>
-                <div style="font-size:0.75rem; color:#888;">연결된 태블릿: <b id="connectedPinText" style="color:#00c6ff;">-</b></div>
-                <div class="remote-status" id="remoteNowText">🎵 대기 중...</div>
+        <div class="flex items-center space-x-2">
+            <div id="connectionBadge" class="hidden text-xs px-2.5 py-1 rounded-full font-medium bg-slate-800 text-slate-400 border border-slate-700 flex items-center space-x-1.5">
+                <span id="connDot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
+                <span id="connStatusText">오프라인</span>
             </div>
-            <button class="skip-btn" onclick="sendSkip()">⏭️ 다음곡/취소</button>
+            <button onclick="toggleModeSelection()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+                <i class="fa-solid fa-repeat mr-1"></i>모드 변경
+            </button>
         </div>
+    </header>
 
-        <div class="search-box">
-            <input type="text" id="searchInput" placeholder="가수 또는 노래 제목...">
-            <button class="search-btn" onclick="executeSearch()">검색</button>
-        </div>
+    <!-- Main Container -->
+    <main class="flex-1 flex flex-col max-w-5xl w-full mx-auto p-3 sm:p-4">
 
-        <!-- 100% 재생 보장 필터 태그 -->
-        <div class="filters">
-            <button class="filter-btn active" data-filter="노래방 가사">노래방</button>
-            <button class="filter-btn" data-filter="TJ 노래방 반주">TJ 반주</button>
-            <button class="filter-btn" data-filter="KY 금영 반주">KY 금영</button>
-            <button class="filter-btn" data-filter="MR 가사">가사 MR</button>
-            <button class="filter-btn" data-filter="남키 노래방">남키</button>
-            <button class="filter-btn" data-filter="여키 노래방">여키</button>
-        </div>
-
-        <div class="tabs">
-            <button class="tab-btn active" onclick="switchTab('searchTab', this)">🔍 검색결과</button>
-            <button class="tab-btn" onclick="switchTab('queueTab', this)" id="remoteQueueTabBtn">📋 예약목록 (0)</button>
-        </div>
-
-        <div id="searchTab">
-            <ul class="music-list" id="searchResults"><div style="text-align:center; color:#666; padding:30px;">노래를 검색해보세요!</div></ul>
-        </div>
-        <div id="queueTab" style="display:none;">
-            <ul class="music-list" id="queueList"><div style="text-align:center; color:#666; padding:30px;">예약된 곡이 없습니다.</div></ul>
-        </div>
-    </div>
-
-    <!-- PIN 번호 입력 팝업 -->
-    <div id="pinModal">
-        <div class="pin-card">
-            <h3>리모컨 연결</h3>
-            <p style="color:#aaa; font-size:0.85rem; margin-top:5px;">태블릿 화면의 4자리 번호를 입력하세요</p>
-            <input type="number" id="pinInput" placeholder="0000" maxlength="4">
-            <div style="display:flex; gap:8px;">
-                <button class="act-btn btn-del" style="flex:1; padding:12px;" onclick="closePinModal()">취소</button>
-                <button id="connectSubmitBtn" class="act-btn btn-play" style="flex:1; padding:12px;" onclick="connectToScreen()">연결하기</button>
+        <!-- ========================================== -->
+        <!-- MODE 0: Initial Mode Selector Selection    -->
+        <!-- ========================================== -->
+        <section id="modeSelectionView" class="flex-1 flex flex-col justify-center items-center py-8">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl sm:text-4xl font-black mb-3">어떤 기기로 사용하시겠습니까?</h1>
+                <p class="text-slate-400 text-sm sm:text-base">태블릿을 모니터로 두고, 스마트폰을 리모컨으로 쓰면 가장 편리합니다.</p>
             </div>
-        </div>
-    </div>
 
-<script>
-    const API_KEY = "AIzaSyALq1B_EC3qDgpL6bCWRqCS3JGNO3GDD54";
-    const MQTT_BROKER = "broker.emqx.io";
-    const MQTT_PORT = 8084;
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-lg">
+                <!-- Select Screen Monitor -->
+                <button onclick="setupScreenMode()" class="bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-700 hover:border-pink-500 rounded-2xl p-6 text-center transition flex flex-col items-center group shadow-xl">
+                    <div class="w-16 h-16 rounded-2xl bg-pink-500/20 text-pink-400 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition">
+                        <i class="fa-solid fa-tv"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-1">모니터 화면 모드</h3>
+                    <span class="text-xs text-pink-400 font-semibold mb-2">태블릿 / TV / PC 추천</span>
+                    <p class="text-xs text-slate-400">블루투스 스피커와 연결하여 반주와 가사 영상을 크게 재생합니다.</p>
+                </button>
 
-    let mqttClient = null;
-    let roomPin = "";
-    let currentFilter = "노래방 가사";
-    let songDatabase = {};
+                <!-- Select Remote Controller -->
+                <button onclick="setupRemoteMode()" class="bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-700 hover:border-purple-500 rounded-2xl p-6 text-center transition flex flex-col items-center group shadow-xl">
+                    <div class="w-16 h-16 rounded-2xl bg-purple-500/20 text-purple-400 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-1">무선 리모컨 모드</h3>
+                    <span class="text-xs text-purple-400 font-semibold mb-2">스마트폰 추천</span>
+                    <p class="text-xs text-slate-400">곡을 검색하고 즉시 시작, 예약, 취소, 애창곡을 관리합니다.</p>
+                </button>
+            </div>
+        </section>
 
-    // ==========================================
-    // 📺 1. 태블릿 모니터 로직
-    // ==========================================
-    let ytPlayer = null;
-    let screenQueue = [];
-    let isPlaying = false;
+        <!-- ========================================== -->
+        <!-- MODE 1: SCREEN DISPLAY (Tablet / PC / TV)  -->
+        <!-- ========================================== -->
+        <section id="screenView" class="hidden flex-1 flex flex-col">
+            <!-- Screen Header Info & PIN -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 flex flex-wrap justify-between items-center gap-2">
+                <div class="flex items-center space-x-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">접속 PIN 번호:</span>
+                    <span id="screenPinDisplay" class="text-2xl font-black text-pink-400 tracking-widest bg-pink-950/40 px-3 py-0.5 rounded-lg border border-pink-500/30">----</span>
+                </div>
+                <div class="text-xs text-slate-400 flex items-center space-x-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="screenRemoteCount">리모컨 연결 대기 중...</span>
+                </div>
+            </div>
 
-    function startScreenMode() {
-        document.getElementById('modeSelection').style.display = 'none';
-        document.getElementById('screenView').style.display = 'block';
+            <!-- YouTube Video Player Container with Autoplay Unlock Overlay -->
+            <div class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border-2 border-slate-800 playing-glow mb-4">
+                
+                <!-- Autoplay Unlock Overlay (Crucial for Tablet/Mobile Audio) -->
+                <div id="unlockOverlay" class="absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+                    <div class="w-20 h-20 rounded-full bg-pink-500 text-white flex items-center justify-center text-3xl mb-4 shadow-lg shadow-pink-500/50 animate-bounce">
+                        <i class="fa-solid fa-play ml-1"></i>
+                    </div>
+                    <h2 class="text-2xl font-black mb-2 text-white">화면을 한 번 터치해주세요!</h2>
+                    <p class="text-sm text-slate-300 max-w-md mb-6 leading-relaxed">
+                        태블릿의 블루투스 스피커 사운드 및 리모컨 원격 자동재생을 활성화합니다.
+                    </p>
+                    <button onclick="unlockAutoplay()" class="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold px-8 py-3.5 rounded-xl shadow-lg transition transform active:scale-95 text-base">
+                        🎵 사운드 및 모니터 활성화하기
+                    </button>
+                </div>
 
-        roomPin = Math.floor(1000 + Math.random() * 9000).toString();
-        document.getElementById('screenPinDisplay').innerText = roomPin;
-        document.getElementById('bigPinDisplay').innerText = roomPin;
+                <!-- Idle Screen Message -->
+                <div id="idleScreenMessage" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-slate-900 to-slate-950 z-10">
+                    <i class="fa-solid fa-music text-5xl text-pink-500/40 mb-3 animate-pulse"></i>
+                    <h2 class="text-2xl font-bold mb-1">우리집 노래방 준비 완료</h2>
+                    <p class="text-slate-400 text-sm max-w-sm">스마트폰 리모컨에서 PIN 번호 <span id="idlePinSpan" class="text-pink-400 font-bold">----</span>를 입력하고 곡을 예약하세요!</p>
+                </div>
 
-        const clientId = "tablet_" + Math.random().toString(16).substr(2, 8);
-        mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
+                <!-- Error Toast on Monitor -->
+                <div id="screenErrorBanner" class="hidden absolute top-4 left-4 right-4 z-20 bg-red-900/90 border border-red-500 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-triangle-exclamation text-yellow-300"></i>
+                        <span id="screenErrorText">재생 오류가 발생했습니다.</span>
+                    </div>
+                    <button onclick="playNextScreenSong()" class="bg-red-700 px-2.5 py-1 rounded text-xs font-bold">다음곡 넘기기</button>
+                </div>
 
-        mqttClient.onMessageArrived = function(message) {
-            const data = JSON.parse(message.payloadString);
-            handleRemoteCommand(data);
-        };
+                <!-- Actual YouTube IFrame Container -->
+                <div id="ytPlayerContainer" class="w-full h-full">
+                    <div id="player"></div>
+                </div>
+            </div>
 
-        mqttClient.connect({
-            useSSL: true,
-            onSuccess: function() {
-                mqttClient.subscribe(`karaoke/${roomPin}/cmd`);
-            }
-        });
+            <!-- Queue Status on Screen -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-1">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-bold text-sm text-slate-300 flex items-center">
+                        <i class="fa-solid fa-list-ol mr-2 text-purple-400"></i>예약 목록 (<span id="screenQueueCount">0</span>)
+                    </h3>
+                    <div class="text-xs text-slate-400" id="nowPlayingText">현재 재생 대기 중</div>
+                </div>
+                <div id="screenQueueList" class="space-y-2 max-h-48 overflow-y-auto hide-scrollbar text-sm">
+                    <div class="text-slate-500 text-center py-6 text-xs">예약된 곡이 없습니다.</div>
+                </div>
+            </div>
+        </section>
 
-        // 유튜브 플레이어 생성
-        ytPlayer = new YT.Player('player', {
-            height: '100%',
-            width: '100%',
-            playerVars: {
-                'autoplay': 1,
-                'controls': 0,
-                'rel': 0,
-                'playsinline': 1
-            },
-            events: {
-                'onStateChange': (e) => {
-                    if (e.data === YT.PlayerState.ENDED) {
-                        isPlaying = false;
-                        playNextScreenSong();
-                    } else if (e.data === YT.PlayerState.PLAYING) {
-                        isPlaying = true;
-                    }
-                },
-                'onError': () => {
-                    // 오류 발생 시 다음 예약곡으로 자동 점프
-                    setTimeout(playNextScreenSong, 1000);
-                }
-            }
-        });
-    }
-
-    function handleRemoteCommand(data) {
-        if (data.type === 'RESERVE') {
-            screenQueue.push(data.song);
-            updateScreenQueue();
-            broadcastState();
-            if (!isPlaying && screenQueue.length === 1) {
-                playNextScreenSong();
-            }
-        } else if (data.type === 'PLAY_NOW') {
-            screenQueue.unshift(data.song);
-            playNextScreenSong();
-        } else if (data.type === 'SKIP') {
-            playNextScreenSong();
-        } else if (data.type === 'DELETE_QUEUE') {
-            screenQueue.splice(data.index, 1);
-            updateScreenQueue();
-            broadcastState();
-        }
-    }
-
-    // 태블릿 전체화면에서 가사 영상 재생
-    function playNextScreenSong() {
-        if (screenQueue.length > 0) {
-            const next = screenQueue.shift();
-            updateScreenQueue();
-
-            document.getElementById('standbyScreen').style.display = 'none';
-
-            if (ytPlayer && ytPlayer.loadVideoById) {
-                ytPlayer.loadVideoById(next.videoId);
-            } else {
-                document.getElementById('playerWrapper').innerHTML = `
-                    <iframe src="https://www.youtube.com/embed/${next.videoId}?autoplay=1&enablejsapi=1&playsinline=1" allow="autoplay; fullscreen" allowfullscreen></iframe>
-                `;
-            }
-
-            isPlaying = true;
-            broadcastState(next.title);
-        } else {
-            document.getElementById('standbyScreen').style.display = 'flex';
-            if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
-            isPlaying = false;
-            broadcastState("대기 중...");
-        }
-    }
-
-    function updateScreenQueue() {
-        document.getElementById('screenQueueBadge').innerText = `예약: ${screenQueue.length}곡`;
-    }
-
-    function broadcastState(currentTitle) {
-        if (mqttClient && mqttClient.isConnected()) {
-            const payload = JSON.stringify({
-                nowPlaying: currentTitle || (isPlaying ? "노래 재생 중" : "대기 중..."),
-                queue: screenQueue
-            });
-            const msg = new Paho.MQTT.Message(payload);
-            msg.destinationName = `karaoke/${roomPin}/state`;
-            mqttClient.send(msg);
-        }
-    }
-
-    // ==========================================
-    // 📱 2. 휴대폰 리모컨 로직
-    // ==========================================
-    function openPinModal() { document.getElementById('pinModal').style.display = 'flex'; }
-    function closePinModal() { document.getElementById('pinModal').style.display = 'none'; }
-
-    function connectToScreen() {
-        const pin = document.getElementById('pinInput').value.trim();
-        const btn = document.getElementById('connectSubmitBtn');
-
-        if (pin.length !== 4) return alert('4자리 번호를 정확히 입력해주세요!');
-
-        btn.innerText = "연결 중... ⏳";
-        btn.disabled = true;
-        roomPin = pin;
-
-        const clientId = "phone_" + Math.random().toString(16).substr(2, 8);
-        mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
-
-        mqttClient.onMessageArrived = function(message) {
-            const data = JSON.parse(message.payloadString);
-            document.getElementById('remoteNowText').innerText = `▶ ${data.nowPlaying}`;
-            renderRemoteQueue(data.queue);
-        };
-
-        mqttClient.connect({
-            useSSL: true,
-            onSuccess: function() {
-                btn.innerText = "연결하기";
-                btn.disabled = false;
-                closePinModal();
-
-                document.getElementById('modeSelection').style.display = 'none';
-                document.getElementById('remoteView').style.display = 'block';
-                document.getElementById('connectedPinText').innerText = `방 ${pin}`;
-
-                mqttClient.subscribe(`karaoke/${roomPin}/state`);
-            },
-            onFailure: function() {
-                btn.innerText = "연결하기";
-                btn.disabled = false;
-                alert("연결 실패! 번호와 인터넷을 확인해주세요.");
-            }
-        });
-    }
-
-    function sendCommand(data) {
-        if (mqttClient && mqttClient.isConnected()) {
-            const msg = new Paho.MQTT.Message(JSON.stringify(data));
-            msg.destinationName = `karaoke/${roomPin}/cmd`;
-            mqttClient.send(msg);
-        }
-    }
-
-    function sendReserve(videoId) {
-        const song = songDatabase[videoId];
-        if (!song) return;
-        sendCommand({ type: 'RESERVE', song: song });
-        alert(`[${song.title}]\n태블릿으로 예약 완료!`);
-    }
-
-    function sendPlayNow(videoId) {
-        const song = songDatabase[videoId];
-        if (!song) return;
-        sendCommand({ type: 'PLAY_NOW', song: song });
-    }
-
-    function sendSkip() {
-        sendCommand({ type: 'SKIP' });
-    }
-
-    function sendDeleteQueue(idx) {
-        sendCommand({ type: 'DELETE_QUEUE', index: idx });
-    }
-
-    function renderRemoteQueue(queue) {
-        const list = document.getElementById('queueList');
-        document.getElementById('remoteQueueTabBtn').innerText = `📋 예약목록 (${queue.length})`;
-        if (queue.length === 0) {
-            list.innerHTML = '<div style="text-align:center; color:#666; padding:30px;">예약된 곡이 없습니다.</div>';
-            return;
-        }
-        list.innerHTML = '';
-        queue.forEach((item, idx) => {
-            const li = document.createElement('li');
-            li.className = 'music-item';
-            li.innerHTML = `
-                <span style="font-weight:bold; color:#00c6ff; margin-right:8px;">${idx+1}</span>
-                <img src="${item.thumbnail}">
-                <div class="music-info"><div class="music-title">${escapeHtml(item.title)}</div></div>
-                <button class="act-btn btn-del" onclick="sendDeleteQueue(${idx})">취소</button>
-            `;
-            list.appendChild(li);
-        });
-    }
-
-    // 🔍 100% 태블릿 재생 가능한 영상만 검색 (videoEmbeddable=true)
-    async function executeSearch() {
-        const query = document.getElementById('searchInput').value.trim();
-        const list = document.getElementById('searchResults');
-        if (!query) return alert('노래 제목을 입력하세요!');
-
-        list.innerHTML = '<div style="text-align:center; color:#aaa; padding:30px;">재생 가능한 최고 음질 반주 찾는 중...</div>';
-        const fullQuery = `${query} ${currentFilter}`;
-        
-        // ⚠️ videoEmbeddable=true 옵션으로 재생 불가 영상 원천 차단!
-        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${encodeURIComponent(fullQuery)}&type=video&videoEmbeddable=true&key=${API_KEY}`;
-
-        try {
-            const res = await fetch(requestUrl);
-            const data = await res.json();
+        <!-- ========================================== -->
+        <!-- MODE 2: REMOTE CONTROLLER (Smartphone)     -->
+        <!-- ========================================== -->
+        <section id="remoteView" class="hidden flex-1 flex flex-col space-y-3">
             
-            if (!data.items || data.items.length === 0) {
-                list.innerHTML = '<div style="text-align:center; color:#666; padding:30px;">검색 결과가 없습니다. 필터를 바꿔보세요!</div>';
+            <!-- Connection Box (When disconnected) -->
+            <div id="remoteConnectBox" class="bg-slate-900 border border-purple-500/40 rounded-xl p-4 shadow-lg">
+                <h3 class="font-bold text-sm mb-2 text-purple-300 flex items-center">
+                    <i class="fa-solid fa-link mr-2"></i>모니터 태블릿과 연결
+                </h3>
+                <p class="text-xs text-slate-400 mb-3">태블릿 화면 상단에 표시된 4자리 PIN 번호를 입력하세요.</p>
+                <div class="flex space-x-2">
+                    <input type="number" id="remotePinInput" placeholder="예: 1234" maxlength="4" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-center text-lg font-bold tracking-widest text-pink-400 focus:outline-none focus:border-purple-500">
+                    <button onclick="connectRemoteToScreen()" class="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold px-5 py-2 rounded-lg text-sm shrink-0 transition">
+                        연결하기
+                    </button>
+                </div>
+            </div>
+
+            <!-- Controller Bar (When connected) -->
+            <div id="remotePlaybackBar" class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+                <div class="truncate mr-2">
+                    <div class="text-[10px] text-pink-400 font-semibold uppercase">현재 재생중</div>
+                    <div id="remoteNowPlayingTitle" class="text-xs font-bold text-slate-200 truncate">재생 중인 곡 없음</div>
+                </div>
+                <div class="flex items-center space-x-2 shrink-0">
+                    <button onclick="sendRemoteCommand('skip')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-700 transition flex items-center">
+                        <i class="fa-solid fa-forward-step mr-1"></i>다음곡
+                    </button>
+                    <button onclick="sendRemoteCommand('stop')" class="bg-red-950/60 hover:bg-red-900 text-red-300 px-3 py-1.5 rounded-lg text-xs font-bold border border-red-800/50 transition flex items-center">
+                        <i class="fa-solid fa-stop mr-1"></i>정지
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Section -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                <div class="flex space-x-2 mb-2">
+                    <div class="relative flex-1">
+                        <input type="text" id="searchInput" onkeypress="if(event.key==='Enter') executeSearch()" placeholder="가수명 또는 노래 제목 입력..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-pink-500">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-500 text-xs"></i>
+                    </div>
+                    <button onclick="executeSearch()" class="bg-pink-600 hover:bg-pink-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition shrink-0">
+                        검색
+                    </button>
+                </div>
+
+                <!-- Instant Search Filter Pills -->
+                <div class="flex space-x-1.5 overflow-x-auto hide-scrollbar pb-1 text-xs">
+                    <button onclick="setSearchFilter('TJ 노래방')" class="filter-btn bg-slate-800 text-slate-300 hover:bg-pink-600 hover:text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700 active">TJ 노래방</button>
+                    <button onclick="setSearchFilter('KY 금영 노래방')" class="filter-btn bg-slate-800 text-slate-300 hover:bg-pink-600 hover:text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700">KY 금영</button>
+                    <button onclick="setSearchFilter('노래방 MR 반주')" class="filter-btn bg-slate-800 text-slate-300 hover:bg-pink-600 hover:text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700">고음질 MR</button>
+                    <button onclick="setSearchFilter('노래방 여자키')" class="filter-btn bg-slate-800 text-slate-300 hover:bg-pink-600 hover:text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700">여키</button>
+                    <button onclick="setSearchFilter('노래방 남자키')" class="filter-btn bg-slate-800 text-slate-300 hover:bg-pink-600 hover:text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700">남키</button>
+                </div>
+            </div>
+
+            <!-- Tab Buttons: Search Results / Queue List / Favorites -->
+            <div class="flex border-b border-slate-800 text-xs font-bold">
+                <button onclick="switchRemoteTab('search')" id="tabBtnSearch" class="flex-1 py-2.5 border-b-2 border-pink-500 text-pink-400 flex justify-center items-center">
+                    <i class="fa-solid fa-magnifying-glass mr-1.5"></i>검색 결과
+                </button>
+                <button onclick="switchRemoteTab('queue')" id="tabBtnQueue" class="flex-1 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-300 flex justify-center items-center">
+                    <i class="fa-solid fa-list-ol mr-1.5"></i>예약 목록 <span id="remoteQueueCountBadge" class="ml-1 bg-purple-600 text-white px-1.5 py-0.2 rounded-full text-[10px]">0</span>
+                </button>
+                <button onclick="switchRemoteTab('favorites')" id="tabBtnFavorites" class="flex-1 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-300 flex justify-center items-center">
+                    <i class="fa-solid fa-heart mr-1.5"></i>애창곡
+                </button>
+            </div>
+
+            <!-- Tab Content 1: Search Results -->
+            <div id="tabContentSearch" class="flex-1 overflow-y-auto space-y-2 max-h-[50vh] hide-scrollbar">
+                <div id="searchLoading" class="hidden text-center py-8 text-slate-400 text-xs">
+                    <i class="fa-solid fa-circle-notch fa-spin text-xl text-pink-500 mb-2"></i>
+                    <div>유튜브 노래방 음원을 검색 중입니다...</div>
+                </div>
+                <div id="searchResultsList" class="space-y-2">
+                    <div class="text-center py-10 text-slate-500 text-xs">
+                        가수나 곡명을 검색하고 '시작' 또는 '예약'을 눌러주세요.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content 2: Queue Management -->
+            <div id="tabContentQueue" class="hidden flex-1 overflow-y-auto space-y-2 max-h-[50vh] hide-scrollbar">
+                <div id="remoteQueueList" class="space-y-2">
+                    <div class="text-center py-10 text-slate-500 text-xs">예약된 곡이 없습니다.</div>
+                </div>
+            </div>
+
+            <!-- Tab Content 3: Favorites -->
+            <div id="tabContentFavorites" class="hidden flex-1 overflow-y-auto space-y-2 max-h-[50vh] hide-scrollbar">
+                <div id="remoteFavoritesList" class="space-y-2">
+                    <div class="text-center py-10 text-slate-500 text-xs">애창곡에 등록된 곡이 없습니다.</div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- YouTube IFrame API Script -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <!-- Application Script -->
+    <script>
+        // ==========================================
+        // CONFIGURATION & GLOBAL STATE
+        // ==========================================
+        const YOUTUBE_API_KEY = "AIzaSyALq1B_EC3qDgpL6bCWRqCS3JGNO3GDD54";
+        const MQTT_BROKER = "broker.emqx.io";
+        const MQTT_PORT = 8084; // WebSocket SSL Port
+
+        let appMode = null; // 'screen' or 'remote'
+        let currentPin = null;
+        let mqttClient = null;
+        let currentFilter = "TJ 노래방";
+
+        // Song storage cache (id -> { videoId, title, channelTitle, thumbnail })
+        let songCache = {};
+        let queue = [];
+        let nowPlaying = null;
+        let favorites = JSON.parse(localStorage.getItem('karaoke_favs') || '[]');
+
+        // YouTube Player Instance
+        let ytPlayer = null;
+        let isPlayerReady = false;
+        let isAudioUnlocked = false;
+
+        // ==========================================
+        // INITIALIZATION & MODE SWITCHING
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            renderFavorites();
+        });
+
+        function toggleModeSelection() {
+            if (confirm("모드를 전환하시겠습니까? 현재 연결 및 재생이 초기화됩니다.")) {
+                location.reload();
+            }
+        }
+
+        // ==========================================
+        // MODE 1: SCREEN DISPLAY SETUP
+        // ==========================================
+        function setupScreenMode() {
+            appMode = 'screen';
+            document.getElementById('modeSelectionView').classList.add('hidden');
+            document.getElementById('screenView').classList.remove('hidden');
+
+            // Generate Random 4-digit PIN
+            currentPin = Math.floor(1000 + Math.random() * 9000).toString();
+            document.getElementById('screenPinDisplay').innerText = currentPin;
+            document.getElementById('idlePinSpan').innerText = currentPin;
+
+            updateConnectionBadge('온라인 (방 ' + currentPin + ')', 'emerald');
+            initMQTT(currentPin, onScreenMqttMessage);
+        }
+
+        function unlockAutoplay() {
+            isAudioUnlocked = true;
+            document.getElementById('unlockOverlay').classList.add('hidden');
+            
+            // If YouTube Player is already ready, try priming it
+            if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
+                try {
+                    ytPlayer.unMute();
+                } catch(e) {}
+            }
+        }
+
+        // YouTube IFrame API Callback
+        function onYouTubeIframeAPIReady() {
+            ytPlayer = new YT.Player('player', {
+                height: '100%',
+                width: '100%',
+                playerVars: {
+                    autoplay: 1,
+                    controls: 1,
+                    playsinline: 1,
+                    enablejsapi: 1,
+                    origin: window.location.origin,
+                    rel: 0,
+                    modestbranding: 1
+                },
+                events: {
+                    'onReady': onPlayerReady,
+                    'onStateChange': onPlayerStateChange,
+                    'onError': onPlayerError
+                }
+            });
+        }
+
+        function onPlayerReady(event) {
+            isPlayerReady = true;
+            console.log("YouTube Player is Ready with Origin:", window.location.origin);
+        }
+
+        function onPlayerStateChange(event) {
+            if (event.data === YT.PlayerState.ENDED) {
+                console.log("Song finished, playing next...");
+                playNextScreenSong();
+            } else if (event.data === YT.PlayerState.PLAYING) {
+                hideScreenError();
+                document.getElementById('idleScreenMessage').classList.add('hidden');
+            }
+        }
+
+        function onPlayerError(event) {
+            console.warn("YouTube Player Error:", event.data);
+            showScreenError("유튜브 저작권 정책으로 이 영상의 외부 재생이 제한되었습니다. (오류 " + event.data + ")");
+            setTimeout(() => {
+                playNextScreenSong();
+            }, 3000);
+        }
+
+        function showScreenError(msg) {
+            document.getElementById('screenErrorText').innerText = msg;
+            document.getElementById('screenErrorBanner').classList.remove('hidden');
+        }
+
+        function hideScreenError() {
+            document.getElementById('screenErrorBanner').classList.add('hidden');
+        }
+
+        function startScreenSong(song) {
+            nowPlaying = song;
+            document.getElementById('idleScreenMessage').classList.add('hidden');
+            document.getElementById('nowPlayingText').innerText = "재생중: " + song.title;
+
+            // Ensure overlay is closed if user already interacted
+            if (!isAudioUnlocked) {
+                unlockAutoplay();
+            }
+
+            if (isPlayerReady && ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+                ytPlayer.loadVideoById({
+                    videoId: song.videoId,
+                    suggestedQuality: 'hd720'
+                });
+                ytPlayer.playVideo();
+            }
+
+            broadcastScreenState();
+            renderScreenQueue();
+        }
+
+        function playNextScreenSong() {
+            if (queue.length > 0) {
+                const nextSong = queue.shift();
+                startScreenSong(nextSong);
+            } else {
+                nowPlaying = null;
+                document.getElementById('idleScreenMessage').classList.remove('hidden');
+                document.getElementById('nowPlayingText').innerText = "현재 재생 대기 중";
+                if (isPlayerReady && ytPlayer && typeof ytPlayer.stopVideo === 'function') {
+                    ytPlayer.stopVideo();
+                }
+                broadcastScreenState();
+                renderScreenQueue();
+            }
+        }
+
+        function renderScreenQueue() {
+            const listEl = document.getElementById('screenQueueList');
+            document.getElementById('screenQueueCount').innerText = queue.length;
+
+            if (queue.length === 0) {
+                listEl.innerHTML = '<div class="text-slate-500 text-center py-6 text-xs">예약된 곡이 없습니다.</div>';
                 return;
             }
 
-            list.innerHTML = '';
-            data.items.forEach(item => {
-                const vid = item.id.videoId;
-                const songData = { videoId: vid, title: item.snippet.title, thumbnail: item.snippet.thumbnails.default.url };
-                songDatabase[vid] = songData;
+            listEl.innerHTML = queue.map((song, idx) => `
+                <div class="flex items-center justify-between bg-slate-950/60 border border-slate-800 px-3 py-2 rounded-lg">
+                    <div class="flex items-center space-x-2 truncate">
+                        <span class="w-5 h-5 rounded-full bg-purple-900/60 text-purple-300 font-bold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+                        <span class="truncate text-slate-200">${escapeHtml(song.title)}</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500 shrink-0 ml-2">${escapeHtml(song.channelTitle)}</span>
+                </div>
+            `).join('');
+        }
 
-                const li = document.createElement('li');
-                li.className = 'music-item';
-                li.innerHTML = `
-                    <img src="${songData.thumbnail}">
-                    <div class="music-info"><div class="music-title">${escapeHtml(songData.title)}</div></div>
-                    <div class="btn-group">
-                        <button class="act-btn btn-play" onclick="sendPlayNow('${vid}')">시작</button>
-                        <button class="act-btn btn-reserve" onclick="sendReserve('${vid}')">예약</button>
+        function onScreenMqttMessage(payload) {
+            console.log("Screen received MQTT action:", payload);
+            if (!payload || !payload.action) return;
+
+            if (payload.action === 'play_now') {
+                startScreenSong(payload.song);
+            } else if (payload.action === 'add_queue') {
+                queue.push(payload.song);
+                if (!nowPlaying) {
+                    playNextScreenSong();
+                } else {
+                    renderScreenQueue();
+                    broadcastScreenState();
+                }
+            } else if (payload.action === 'skip') {
+                playNextScreenSong();
+            } else if (payload.action === 'stop') {
+                queue = [];
+                playNextScreenSong();
+            } else if (payload.action === 'remove_queue') {
+                queue.splice(payload.index, 1);
+                renderScreenQueue();
+                broadcastScreenState();
+            } else if (payload.action === 'request_state') {
+                broadcastScreenState();
+            }
+        }
+
+        function broadcastScreenState() {
+            if (!mqttClient || !currentPin) return;
+            const state = {
+                nowPlaying: nowPlaying,
+                queue: queue
+            };
+            const message = new Paho.MQTT.Message(JSON.stringify(state));
+            message.destinationName = `karaoke/${currentPin}/state`;
+            message.retained = true;
+            mqttClient.send(message);
+        }
+
+        // ==========================================
+        // MODE 2: REMOTE CONTROLLER SETUP
+        // ==========================================
+        function setupRemoteMode() {
+            appMode = 'remote';
+            document.getElementById('modeSelectionView').classList.add('hidden');
+            document.getElementById('remoteView').classList.remove('hidden');
+            updateConnectionBadge('태블릿 연결 대기', 'yellow');
+        }
+
+        function connectRemoteToScreen() {
+            const pin = document.getElementById('remotePinInput').value.trim();
+            if (pin.length !== 4) {
+                alert("태블릿에 표시된 4자리 PIN 번호를 입력해주세요.");
+                return;
+            }
+
+            currentPin = pin;
+            initMQTT(pin, onRemoteMqttMessage, () => {
+                document.getElementById('remoteConnectBox').classList.add('hidden');
+                updateConnectionBadge('태블릿 연결됨 (방 ' + pin + ')', 'emerald');
+                sendRemoteCommand('request_state');
+            });
+        }
+
+        function onRemoteMqttMessage(payload) {
+            // Handle State Broadcast from Screen
+            if (payload.nowPlaying !== undefined) {
+                nowPlaying = payload.nowPlaying;
+                document.getElementById('remoteNowPlayingTitle').innerText = nowPlaying ? nowPlaying.title : "재생 중인 곡 없음";
+            }
+            if (payload.queue !== undefined) {
+                queue = payload.queue;
+                document.getElementById('remoteQueueCountBadge').innerText = queue.length;
+                renderRemoteQueue();
+            }
+        }
+
+        function sendRemoteCommand(action, data = {}) {
+            if (!mqttClient || !currentPin) {
+                alert("모니터 태블릿과 먼저 연결해주세요.");
+                return;
+            }
+            const payload = Object.assign({ action: action }, data);
+            const message = new Paho.MQTT.Message(JSON.stringify(payload));
+            message.destinationName = `karaoke/${currentPin}/cmd`;
+            mqttClient.send(message);
+        }
+
+        function executePlayNow(videoId) {
+            const song = songCache[videoId];
+            if (!song) return;
+            sendRemoteCommand('play_now', { song: song });
+            showToast(`'${song.title}' 시작합니다!`);
+        }
+
+        function executeAddQueue(videoId) {
+            const song = songCache[videoId];
+            if (!song) return;
+            sendRemoteCommand('add_queue', { song: song });
+            showToast(`'${song.title}' 예약되었습니다.`);
+        }
+
+        function executeRemoveQueue(index) {
+            sendRemoteCommand('remove_queue', { index: index });
+        }
+
+        // ==========================================
+        // YOUTUBE DATA API SEARCH
+        // ==========================================
+        function setSearchFilter(filterText) {
+            currentFilter = filterText;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.innerText === filterText || (filterText.includes('TJ') && btn.innerText.includes('TJ'))) {
+                    btn.classList.add('bg-pink-600', 'text-white');
+                    btn.classList.remove('bg-slate-800', 'text-slate-300');
+                } else {
+                    btn.classList.remove('bg-pink-600', 'text-white');
+                    btn.classList.add('bg-slate-800', 'text-slate-300');
+                }
+            });
+            executeSearch();
+        }
+
+        async function executeSearch() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) return;
+
+            const loading = document.getElementById('searchLoading');
+            const resultsList = document.getElementById('searchResultsList');
+
+            loading.classList.remove('hidden');
+            resultsList.innerHTML = '';
+
+            const fullQuery = `${query} ${currentFilter}`;
+            const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${encodeURIComponent(fullQuery)}&type=video&videoEmbeddable=true&key=${YOUTUBE_API_KEY}`;
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                loading.classList.add('hidden');
+
+                if (data.items && data.items.length > 0) {
+                    renderSearchResults(data.items);
+                } else {
+                    resultsList.innerHTML = '<div class="text-center py-8 text-slate-500 text-xs">검색 결과가 없습니다.</div>';
+                }
+            } catch (err) {
+                loading.classList.add('hidden');
+                console.error("Search Error:", err);
+                resultsList.innerHTML = '<div class="text-center py-8 text-red-400 text-xs">검색 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.</div>';
+            }
+        }
+
+        function renderSearchResults(items) {
+            const resultsList = document.getElementById('searchResultsList');
+            resultsList.innerHTML = items.map(item => {
+                const videoId = item.id.videoId;
+                const title = item.snippet.title.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+                const channelTitle = item.snippet.channelTitle;
+                const thumb = item.snippet.thumbnails.medium ? item.snippet.thumbnails.medium.url : item.snippet.thumbnails.default.url;
+
+                // Cache song info safely in memory
+                songCache[videoId] = {
+                    videoId: videoId,
+                    title: title,
+                    channelTitle: channelTitle,
+                    thumbnail: thumb
+                };
+
+                const isFav = favorites.some(f => f.videoId === videoId);
+
+                return `
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between space-x-3 hover:border-slate-700 transition">
+                        <img src="${thumb}" alt="thumb" class="w-16 h-12 object-cover rounded-lg shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="text-xs font-bold text-slate-100 truncate">${escapeHtml(title)}</h4>
+                            <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(channelTitle)}</p>
+                        </div>
+                        <div class="flex items-center space-x-1 shrink-0">
+                            <button onclick="toggleFavorite('${videoId}')" class="text-slate-400 hover:text-pink-500 p-2 text-sm">
+                                <i class="${isFav ? 'fa-solid text-pink-500' : 'fa-regular'} fa-heart"></i>
+                            </button>
+                            <button onclick="executePlayNow('${videoId}')" class="bg-pink-600 hover:bg-pink-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow transition">
+                                시작
+                            </button>
+                            <button onclick="executeAddQueue('${videoId}')" class="bg-purple-600 hover:bg-purple-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow transition">
+                                예약
+                            </button>
+                        </div>
                     </div>
                 `;
-                list.appendChild(li);
+            }).join('');
+        }
+
+        function renderRemoteQueue() {
+            const listEl = document.getElementById('remoteQueueList');
+            if (queue.length === 0) {
+                listEl.innerHTML = '<div class="text-center py-10 text-slate-500 text-xs">예약된 곡이 없습니다.</div>';
+                return;
+            }
+
+            listEl.innerHTML = queue.map((song, idx) => `
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between space-x-3">
+                    <span class="w-6 h-6 rounded-full bg-purple-950 text-purple-400 font-bold text-xs flex items-center justify-center shrink-0 border border-purple-800">${idx + 1}</span>
+                    <div class="flex-1 min-w-0">
+                        <h4 class="text-xs font-bold text-slate-100 truncate">${escapeHtml(song.title)}</h4>
+                        <p class="text-[10px] text-slate-400 truncate">${escapeHtml(song.channelTitle)}</p>
+                    </div>
+                    <button onclick="executeRemoveQueue(${idx})" class="text-red-400 hover:text-red-300 px-2 py-1 text-xs">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // FAVORITES MANAGEMENT
+        // ==========================================
+        function toggleFavorite(videoId) {
+            const song = songCache[videoId];
+            if (!song) return;
+
+            const existingIndex = favorites.findIndex(f => f.videoId === videoId);
+            if (existingIndex >= 0) {
+                favorites.splice(existingIndex, 1);
+                showToast("애창곡에서 삭제되었습니다.");
+            } else {
+                favorites.push(song);
+                showToast("애창곡에 추가되었습니다!");
+            }
+            localStorage.setItem('karaoke_favs', JSON.stringify(favorites));
+            renderFavorites();
+            if (document.getElementById('searchInput').value) {
+                // Refresh heart icons in search
+                const currentCards = document.querySelectorAll(`button[onclick="toggleFavorite('${videoId}')"] i`);
+                currentCards.forEach(icon => {
+                    icon.className = (existingIndex >= 0) ? "fa-regular fa-heart" : "fa-solid fa-heart text-pink-500";
+                });
+            }
+        }
+
+        function renderFavorites() {
+            const listEl = document.getElementById('remoteFavoritesList');
+            if (!listEl) return;
+
+            if (favorites.length === 0) {
+                listEl.innerHTML = '<div class="text-center py-10 text-slate-500 text-xs">애창곡에 등록된 곡이 없습니다.</div>';
+                return;
+            }
+
+            listEl.innerHTML = favorites.map(song => {
+                songCache[song.videoId] = song;
+                return `
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between space-x-3">
+                        <img src="${song.thumbnail}" alt="thumb" class="w-12 h-10 object-cover rounded-lg shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="text-xs font-bold text-slate-100 truncate">${escapeHtml(song.title)}</h4>
+                            <p class="text-[10px] text-slate-400 truncate">${escapeHtml(song.channelTitle)}</p>
+                        </div>
+                        <div class="flex items-center space-x-1 shrink-0">
+                            <button onclick="executePlayNow('${song.videoId}')" class="bg-pink-600 hover:bg-pink-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs transition">
+                                시작
+                            </button>
+                            <button onclick="executeAddQueue('${song.videoId}')" class="bg-purple-600 hover:bg-purple-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs transition">
+                                예약
+                            </button>
+                            <button onclick="toggleFavorite('${song.videoId}')" class="text-red-400 p-2 text-xs">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // REMOTE TAB SWITCHING
+        // ==========================================
+        function switchRemoteTab(tab) {
+            document.getElementById('tabContentSearch').classList.toggle('hidden', tab !== 'search');
+            document.getElementById('tabContentQueue').classList.toggle('hidden', tab !== 'queue');
+            document.getElementById('tabContentFavorites').classList.toggle('hidden', tab !== 'favorites');
+
+            updateTabButton('tabBtnSearch', tab === 'search');
+            updateTabButton('tabBtnQueue', tab === 'queue');
+            updateTabButton('tabBtnFavorites', tab === 'favorites');
+        }
+
+        function updateTabButton(id, isActive) {
+            const btn = document.getElementById(id);
+            if (isActive) {
+                btn.className = "flex-1 py-2.5 border-b-2 border-pink-500 text-pink-400 flex justify-center items-center";
+            } else {
+                btn.className = "flex-1 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-300 flex justify-center items-center";
+            }
+        }
+
+        // ==========================================
+        // MQTT CLIENT HELPER (Paho)
+        // ==========================================
+        function initMQTT(pin, onMessageCallback, onConnectSuccess) {
+            const clientId = "karaoke_" + appMode + "_" + Math.random().toString(16).substr(2, 8);
+            mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
+
+            mqttClient.onConnectionLost = function (responseObject) {
+                if (responseObject.errorCode !== 0) {
+                    console.log("MQTT Connection Lost:", responseObject.errorMessage);
+                    updateConnectionBadge("재연결 중...", "yellow");
+                    setTimeout(() => initMQTT(pin, onMessageCallback, onConnectSuccess), 3000);
+                }
+            };
+
+            mqttClient.onMessageArrived = function (message) {
+                try {
+                    const payload = JSON.parse(message.payloadString);
+                    onMessageCallback(payload);
+                } catch (e) {
+                    console.error("MQTT Message Parse Error:", e);
+                }
+            };
+
+            mqttClient.connect({
+                useSSL: true,
+                onSuccess: function () {
+                    console.log("Connected to EMQX MQTT Broker!");
+                    if (appMode === 'screen') {
+                        mqttClient.subscribe(`karaoke/${pin}/cmd`);
+                        document.getElementById('screenRemoteCount').innerText = "스마트폰 리모컨 연결 대기 중";
+                    } else if (appMode === 'remote') {
+                        mqttClient.subscribe(`karaoke/${pin}/state`);
+                    }
+                    if (typeof onConnectSuccess === 'function') {
+                        onConnectSuccess();
+                    }
+                },
+                onFailure: function (err) {
+                    console.error("MQTT Connection Failed:", err);
+                    updateConnectionBadge("연결 실패 (재시도)", "red");
+                    setTimeout(() => initMQTT(pin, onMessageCallback, onConnectSuccess), 3000);
+                }
             });
-        } catch (e) { list.innerHTML = '검색 실패'; }
-    }
+        }
 
-    function switchTab(tabId, btn) {
-        document.getElementById('searchTab').style.display = tabId === 'searchTab' ? 'block' : 'none';
-        document.getElementById('queueTab').style.display = tabId === 'queueTab' ? 'block' : 'none';
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-    }
+        // ==========================================
+        // UTILITIES
+        // ==========================================
+        function updateConnectionBadge(text, color) {
+            const badge = document.getElementById('connectionBadge');
+            const dot = document.getElementById('connDot');
+            const statusText = document.getElementById('connStatusText');
 
-    function escapeHtml(text) {
-        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-    }
+            badge.classList.remove('hidden');
+            statusText.innerText = text;
 
-    document.addEventListener("DOMContentLoaded", () => {
-        document.getElementById('searchInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') executeSearch(); });
-        document.getElementById('pinInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') connectToScreen(); });
+            dot.className = "w-2 h-2 rounded-full inline-block " + 
+                (color === 'emerald' ? 'bg-emerald-400' : color === 'yellow' ? 'bg-yellow-400 animate-ping' : 'bg-red-500');
+        }
 
-        document.querySelectorAll('.filter-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-                this.classList.add('active');
-                currentFilter = this.getAttribute('data-filter');
-                if (document.getElementById('searchInput').value.trim() !== '') executeSearch();
-            });
-        });
-    });
-</script>
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function showToast(msg) {
+            const toast = document.createElement('div');
+            toast.className = "fixed bottom-5 left-1/2 transform -translate-x-1/2 bg-slate-800 text-pink-300 border border-pink-500/50 px-4 py-2 rounded-xl text-xs font-bold shadow-2xl z-50 transition duration-300";
+            toast.innerText = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 2000);
+        }
+    </script>
 </body>
 </html>
