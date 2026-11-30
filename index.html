@@ -3,315 +3,375 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>우리집 노래방 리모컨</title>
+    <title>우리집 무선 노래방 시스템</title>
+    <!-- 유튜브 API & 실시간 무선 통신 라이브러리 -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background-color: #121212; color: #fff; padding: 15px; padding-bottom: 60px; }
-        .container { max-width: 600px; margin: 0 auto; }
+        body { background-color: #121212; color: #fff; text-align: center; }
         
-        /* 헤더 */
-        header { text-align: center; margin-bottom: 15px; }
-        h1 { font-size: 1.5rem; color: #ff0055; margin-bottom: 4px; }
-        .subtitle { font-size: 0.8rem; color: #888; }
-        
-        /* 현재 부를 노래 알림 박스 (리모컨 메인) */
-        .now-box { background: linear-gradient(135deg, #1f1f1f, #2a2a2a); border: 1px solid #ff0055; border-radius: 12px; padding: 14px; margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; }
-        .now-info { flex: 1; overflow: hidden; margin-right: 10px; }
-        .now-label { font-size: 0.75rem; color: #ff0055; font-weight: bold; margin-bottom: 2px; }
-        .now-title { font-size: 0.95rem; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .btn-main-play { background: #ff0055; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        /* 모드 선택 화면 */
+        #modeSelection { padding: 40px 20px; max-width: 500px; margin: 0 auto; }
+        .mode-btn { width: 100%; padding: 20px; margin: 15px 0; border-radius: 14px; border: none; font-size: 1.2rem; font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
+        .btn-screen { background: linear-gradient(135deg, #ff0055, #ff5500); color: white; }
+        .btn-remote { background: linear-gradient(135deg, #0072ff, #00c6ff); color: white; }
+        .mode-desc { font-size: 0.85rem; font-weight: normal; opacity: 0.9; }
 
-        /* 검색창 */
+        /* ================= 📺 화면 모드 (플레이어 전용) ================= */
+        #screenView { display: none; width: 100vw; height: 100vh; background: #000; position: relative; }
+        .screen-header { position: absolute; top: 10px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: center; z-index: 10; pointer-events: none; }
+        .room-badge { background: rgba(0,0,0,0.75); border: 2px solid #ff0055; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 1rem; color: #00ffcc; pointer-events: auto; }
+        .screen-queue-badge { background: rgba(0,0,0,0.75); padding: 6px 14px; border-radius: 20px; font-size: 0.9rem; color: #ffbb00; }
+        #player { width: 100%; height: 100%; }
+        .standby-screen { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(circle, #2a2a2a 0%, #111 100%); }
+        .standby-pin { font-size: 3rem; font-weight: 900; color: #00ffcc; letter-spacing: 4px; margin: 15px 0; text-shadow: 0 0 20px rgba(0,255,204,0.5); }
+
+        /* ================= 📱 리모컨 모드 ================= */
+        #remoteView { display: none; max-width: 600px; margin: 0 auto; padding: 15px; text-align: left; padding-bottom: 70px; }
+        .remote-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #222; padding: 10px 14px; border-radius: 10px; border: 1px solid #333; }
+        .remote-status { font-size: 0.85rem; color: #00ffcc; font-weight: bold; }
+        .skip-btn { background: #ff4444; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; font-size: 0.85rem; cursor: pointer; }
+
         .search-box { display: flex; gap: 8px; margin-bottom: 10px; }
-        input[type="text"] { flex: 1; padding: 14px; border-radius: 10px; border: 1px solid #333; background: #222; color: #fff; font-size: 1rem; outline: none; }
-        input[type="text"]:focus { border-color: #ff0055; }
-        button.search-btn { padding: 14px 20px; background: #ff0055; color: white; border: none; border-radius: 10px; font-weight: bold; font-size: 0.95rem; cursor: pointer; }
-        
-        /* 필터 태그 */
-        .filters { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 15px; padding-bottom: 4px; }
-        .filter-btn { background: #222; color: #aaa; border: 1px solid #444; padding: 7px 15px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
-        .filter-btn.active { background: #fff; color: #000; border-color: #fff; font-weight: bold; }
+        input[type="text"] { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #333; background: #222; color: #fff; font-size: 1rem; outline: none; }
+        .search-btn { padding: 12px 18px; background: #ff0055; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
 
-        /* 탭 메뉴 */
-        .tabs { display: flex; border-bottom: 2px solid #333; margin-bottom: 15px; }
-        .tab-btn { flex: 1; background: none; border: none; color: #888; padding: 12px 0; font-size: 0.95rem; font-weight: bold; cursor: pointer; text-align: center; }
-        .tab-btn.active { color: #ff0055; border-bottom: 2px solid #ff0055; margin-bottom: -2px; }
+        .filters { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
+        .filter-btn { background: #222; color: #aaa; border: 1px solid #444; padding: 6px 14px; border-radius: 16px; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+        .filter-btn.active { background: #0072ff; color: #fff; border-color: #0072ff; font-weight: bold; }
 
-        /* 리스트 스타일 */
-        .tab-content { display: none; }
-        .tab-content.active { display: block; }
-        .music-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
-        .music-item { display: flex; align-items: center; justify-content: space-between; background: #1c1c1c; padding: 10px; border-radius: 10px; border: 1px solid #282828; }
-        .music-item img { width: 75px; height: 45px; object-fit: cover; border-radius: 6px; margin-right: 10px; }
+        .tabs { display: flex; border-bottom: 2px solid #333; margin-bottom: 12px; }
+        .tab-btn { flex: 1; background: none; border: none; color: #888; padding: 10px 0; font-size: 0.95rem; font-weight: bold; cursor: pointer; text-align: center; }
+        .tab-btn.active { color: #00c6ff; border-bottom: 2px solid #00c6ff; margin-bottom: -2px; }
+
+        .music-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+        .music-item { display: flex; align-items: center; justify-content: space-between; background: #1c1c1c; padding: 10px; border-radius: 8px; }
+        .music-item img { width: 75px; height: 45px; object-fit: cover; border-radius: 4px; margin-right: 10px; }
         .music-info { flex: 1; overflow: hidden; margin-right: 8px; }
-        .music-title { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #eee; margin-bottom: 3px; }
-        .music-channel { font-size: 0.75rem; color: #777; }
-        
-        /* 버튼 그룹 */
+        .music-title { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #eee; }
+        .music-channel { font-size: 0.75rem; color: #777; margin-top: 2px; }
+
         .btn-group { display: flex; gap: 5px; }
-        .act-btn { border: none; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; font-weight: bold; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
-        .btn-play { background: #e62117; color: white; }
+        .act-btn { border: none; padding: 7px 12px; border-radius: 5px; font-size: 0.8rem; cursor: pointer; font-weight: bold; }
+        .btn-play { background: #28a745; color: white; }
         .btn-reserve { background: #ffbb00; color: #111; }
-        .btn-fav { background: #333; color: #ffdd00; }
-        .btn-del { background: #444; color: white; }
-        
-        .empty-msg { text-align: center; color: #666; padding: 40px 0; font-size: 0.9rem; line-height: 1.6; }
+        .btn-del { background: #555; color: white; }
+
+        /* PIN 입력 모달 */
+        #pinModal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; }
+        .pin-card { background: #222; padding: 25px; border-radius: 15px; width: 85%; max-width: 350px; border: 1px solid #444; }
+        .pin-card input { width: 100%; font-size: 1.8rem; text-align: center; letter-spacing: 5px; padding: 10px; margin: 15px 0; border-radius: 8px; border: 1px solid #555; background: #111; color: #00ffcc; }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <header>
-        <h1>🎤 스마트 노래방 리모컨</h1>
-        <div class="subtitle">블루투스 스피커 연결용 반주 검색기</div>
-    </header>
+    <!-- 1. 초기 역할 선택 화면 -->
+    <div id="modeSelection">
+        <h1 style="color:#ff0055; margin-bottom: 8px;">🎤 우리집 노래방</h1>
+        <p style="color:#888; font-size:0.9rem; margin-bottom: 25px;">이 스마트폰의 역할을 선택해주세요</p>
 
-    <!-- 1. 리모컨 대기/다음곡 알림 바 -->
-    <div class="now-box">
-        <div class="now-info">
-            <div class="now-label">다음 부를 노래</div>
-            <div class="now-title" id="nextSongTitle">예약된 곡이 없습니다</div>
+        <button class="mode-btn btn-screen" onclick="startScreenMode()">
+            📺 화면 및 스피커 모드
+            <span class="mode-desc">TV 연결폰 / 거치용 폰 (가사 화면 + 블루투스 스피커)</span>
+        </button>
+
+        <button class="mode-btn btn-remote" onclick="openPinModal()">
+            📱 노래방 리모컨 모드
+            <span class="mode-desc">내 손에 쥘 폰 (노래 검색, 예약, 취소 조작)</span>
+        </button>
+    </div>
+
+    <!-- 2. 📺 화면 모드 (스피커 연결 폰) -->
+    <div id="screenView">
+        <div class="screen-header">
+            <div class="room-badge">방 번호: <span id="screenPinDisplay">생성중...</span></div>
+            <div class="screen-queue-badge" id="screenQueueBadge">예약: 0곡</div>
         </div>
-        <a id="mainPlayBtn" class="btn-main-play" href="javascript:void(0);" onclick="playNextDirect()">▶ 바로 시작</a>
+        <div id="playerContainer" style="width:100%; height:100%;">
+            <div class="standby-screen" id="standbyScreen">
+                <h2 style="color:#fff;">🎤 노래방 대기 중</h2>
+                <p style="color:#aaa; margin-top:10px;">리모컨 폰에서 아래 <span style="color:#00ffcc;">4자리 번호</span>를 입력하세요</p>
+                <div class="standby-pin" id="bigPinDisplay">----</div>
+                <p style="color:#ff0055; font-size:0.9rem;">블루투스 스피커를 이 폰에 연결해두세요 🔊</p>
+            </div>
+            <div id="player" style="display:none;"></div>
+        </div>
     </div>
 
-    <!-- 2. 검색창 -->
-    <div class="search-box">
-        <input type="text" id="searchInput" placeholder="노래 제목이나 가수 검색...">
-        <button id="searchButton" class="search-btn" onclick="executeSearch()">검색</button>
+    <!-- 3. 📱 리모컨 모드 (내 손의 폰) -->
+    <div id="remoteView">
+        <div class="remote-top">
+            <div>
+                <div style="font-size:0.75rem; color:#888;">연결된 노래방: <b id="connectedPinText" style="color:#00c6ff;">-</b></div>
+                <div class="remote-status" id="remoteNowText">🎵 대기 중...</div>
+            </div>
+            <button class="skip-btn" onclick="sendSkip()">⏭️ 다음곡/취소</button>
+        </div>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="가수 또는 노래 제목...">
+            <button class="search-btn" onclick="executeSearch()">검색</button>
+        </div>
+
+        <div class="filters">
+            <button class="filter-btn active" data-filter="TJ 노래방">TJ 노래방</button>
+            <button class="filter-btn" data-filter="KY 노래방">KY 금영</button>
+            <button class="filter-btn" data-filter="노래방 가사">일반 노래방</button>
+            <button class="filter-btn" data-filter="남키 노래방">남키</button>
+            <button class="filter-btn" data-filter="여키 노래방">여키</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('searchTab', this)">🔍 검색결과</button>
+            <button class="tab-btn" onclick="switchTab('queueTab', this)" id="remoteQueueTabBtn">📋 예약목록 (0)</button>
+        </div>
+
+        <div id="searchTab">
+            <ul class="music-list" id="searchResults"><div style="text-align:center; color:#666; padding:30px;">노래를 검색해보세요!</div></ul>
+        </div>
+        <div id="queueTab" style="display:none;">
+            <ul class="music-list" id="queueList"><div style="text-align:center; color:#666; padding:30px;">예약된 곡이 없습니다.</div></ul>
+        </div>
     </div>
 
-    <!-- 3. 원터치 필터 -->
-    <div class="filters">
-        <button class="filter-btn active" data-filter="TJ 노래방">TJ 노래방</button>
-        <button class="filter-btn" data-filter="KY 노래방">KY 금영</button>
-        <button class="filter-btn" data-filter="MR">일반 MR</button>
-        <button class="filter-btn" data-filter="남키 노래방">남키</button>
-        <button class="filter-btn" data-filter="여키 노래방">여키</button>
+    <!-- PIN 번호 입력 모달 -->
+    <div id="pinModal">
+        <div class="pin-card">
+            <h3>리모컨 연결</h3>
+            <p style="color:#aaa; font-size:0.85rem; margin-top:5px;">화면 폰에 뜬 4자리 번호를 입력하세요</p>
+            <input type="number" id="pinInput" placeholder="0000" maxlength="4">
+            <div style="display:flex; gap:8px;">
+                <button class="act-btn btn-del" style="flex:1;" onclick="closePinModal()">취소</button>
+                <button class="act-btn btn-play" style="flex:1;" onclick="connectToScreen()">연결하기</button>
+            </div>
+        </div>
     </div>
-
-    <!-- 4. 네비게이션 탭 -->
-    <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('searchTab', this)">🔍 검색결과</button>
-        <button class="tab-btn" onclick="switchTab('queueTab', this)" id="queueTabBtn">📋 예약목록 (0)</button>
-        <button class="tab-btn" onclick="switchTab('favTab', this)">⭐ 애창곡</button>
-    </div>
-
-    <!-- 탭 1: 검색 결과 -->
-    <div id="searchTab" class="tab-content active">
-        <ul class="music-list" id="searchResults">
-            <div class="empty-msg">원하는 노래를 검색해보세요!</div>
-        </ul>
-    </div>
-
-    <!-- 탭 2: 예약 목록 -->
-    <div id="queueTab" class="tab-content">
-        <ul class="music-list" id="queueList">
-            <div class="empty-msg">예약된 노래가 없습니다.</div>
-        </ul>
-    </div>
-
-    <!-- 탭 3: 애창곡 목록 -->
-    <div id="favTab" class="tab-content">
-        <ul class="music-list" id="favList">
-            <div class="empty-msg">등록된 애창곡이 없습니다.</div>
-        </ul>
-    </div>
-</div>
 
 <script>
     const API_KEY = "AIzaSyALq1B_EC3qDgpL6bCWRqCS3JGNO3GDD54";
-
+    let peer = null;
+    let conn = null;
     let currentFilter = "TJ 노래방";
-    let songDatabase = {}; 
-    let reservationQueue = [];
-    let favoriteList = JSON.parse(localStorage.getItem('myKaraokeFavs') || '[]');
+    let songDatabase = {};
 
-    // 📋 노래 예약
-    function reserveSong(videoId) {
-        const item = songDatabase[videoId];
-        if (!item) return;
+    // ==========================================
+    // 📺 1. 화면 모드 (Screen Mode 로직)
+    // ==========================================
+    let ytPlayer = null;
+    let isPlayerReady = false;
+    let screenQueue = [];
+    let isPlaying = false;
 
-        reservationQueue.push(item);
-        updateQueueUI();
-        updateNowBox();
-        alert(`[${item.title}]\n예약되었습니다!`);
-    }
+    function startScreenMode() {
+        document.getElementById('modeSelection').style.display = 'none';
+        document.getElementById('screenView').style.display = 'block';
 
-    // 상단 '바로 시작' 클릭 시 1번 예약곡 실행
-    function playNextDirect() {
-        if (reservationQueue.length > 0) {
-            const nextSong = reservationQueue.shift();
-            updateQueueUI();
-            updateNowBox();
-            window.location.href = `https://www.youtube.com/watch?v=${nextSong.videoId}`;
-        } else {
-            alert('예약된 노래가 없습니다. 먼저 노래를 검색/예약해주세요!');
-        }
-    }
+        // 4자리 랜덤 PIN 생성 (예: 2841)
+        const pin = Math.floor(1000 + Math.random() * 9000).toString();
+        document.getElementById('screenPinDisplay').innerText = pin;
+        document.getElementById('bigPinDisplay').innerText = pin;
 
-    // 애창곡 토글
-    function toggleFavorite(videoId) {
-        const index = favoriteList.findIndex(item => item.videoId === videoId);
-        if (index > -1) {
-            favoriteList.splice(index, 1);
-            alert('애창곡에서 삭제되었습니다.');
-        } else {
-            const item = songDatabase[videoId];
-            if (item) {
-                favoriteList.push(item);
-                alert('⭐ 애창곡에 등록되었습니다!');
+        // PeerJS P2P 통신 방 생성
+        peer = new Peer("karaoke-room-" + pin);
+
+        peer.on('connection', function(connection) {
+            conn = connection;
+            conn.on('data', function(data) {
+                handleRemoteCommand(data);
+            });
+        });
+
+        // 유튜브 플레이어 로드
+        ytPlayer = new YT.Player('player', {
+            height: '100%',
+            width: '100%',
+            playerVars: { 'autoplay': 1, 'controls': 0, 'rel': 0, 'playsinline': 1 },
+            events: {
+                'onReady': () => { isPlayerReady = true; },
+                'onStateChange': onScreenPlayerStateChange,
+                'onError': onPlayerError
             }
-        }
-        localStorage.setItem('myKaraokeFavs', JSON.stringify(favoriteList));
-        updateFavoritesUI();
+        });
     }
 
-    // 상단 리모컨 바 갱신
-    function updateNowBox() {
-        const titleEl = document.getElementById('nextSongTitle');
-        if (reservationQueue.length > 0) {
-            titleEl.innerText = `1번: ${reservationQueue[0].title}`;
-            titleEl.style.color = '#00ffcc';
+    function onScreenPlayerStateChange(event) {
+        if (event.data === YT.PlayerState.ENDED) {
+            isPlaying = false;
+            playNextScreenSong();
+        } else if (event.data === YT.PlayerState.PLAYING) {
+            isPlaying = true;
+        }
+    }
+
+    // 재생 오류(차단 등) 발생 시 다음곡으로 자동 스킵
+    function onPlayerError(event) {
+        alert('⚠️ 이 영상은 저작권으로 인해 다음 곡으로 자동 이동합니다.');
+        playNextScreenSong();
+    }
+
+    function handleRemoteCommand(data) {
+        if (data.type === 'RESERVE') {
+            screenQueue.push(data.song);
+            updateScreenQueue();
+            broadcastState();
+            if (!isPlaying && screenQueue.length === 1) {
+                playNextScreenSong();
+            }
+        } else if (data.type === 'PLAY_NOW') {
+            screenQueue.unshift(data.song);
+            playNextScreenSong();
+        } else if (data.type === 'SKIP') {
+            playNextScreenSong();
+        } else if (data.type === 'DELETE_QUEUE') {
+            screenQueue.splice(data.index, 1);
+            updateScreenQueue();
+            broadcastState();
+        }
+    }
+
+    function playNextScreenSong() {
+        if (screenQueue.length > 0) {
+            const next = screenQueue.shift();
+            updateScreenQueue();
+            document.getElementById('standbyScreen').style.display = 'none';
+            document.getElementById('player').style.display = 'block';
+            ytPlayer.loadVideoById(next.videoId);
+            isPlaying = true;
+            broadcastState(next.title);
         } else {
-            titleEl.innerText = '예약된 곡이 없습니다';
-            titleEl.style.color = '#fff';
+            document.getElementById('standbyScreen').style.display = 'flex';
+            document.getElementById('player').style.display = 'none';
+            ytPlayer.stopVideo();
+            isPlaying = false;
+            broadcastState("대기 중...");
         }
     }
 
-    // 예약 목록 UI
-    function updateQueueUI() {
+    function updateScreenQueue() {
+        document.getElementById('screenQueueBadge').innerText = `예약: ${screenQueue.length}곡`;
+    }
+
+    function broadcastState(currentTitle) {
+        if (conn && conn.open) {
+            conn.send({
+                type: 'SYNC',
+                nowPlaying: currentTitle || (isPlaying ? "노래 재생 중" : "대기 중..."),
+                queue: screenQueue
+            });
+        }
+    }
+
+    // ==========================================
+    // 📱 2. 리모컨 모드 (Remote Mode 로직)
+    // ==========================================
+    function openPinModal() { document.getElementById('pinModal').style.display = 'flex'; }
+    function closePinModal() { document.getElementById('pinModal').style.display = 'none'; }
+
+    function connectToScreen() {
+        const pin = document.getElementById('pinInput').value.trim();
+        if (pin.length !== 4) return alert('4자리 숫자를 정확히 입력하세요!');
+
+        peer = new Peer();
+        peer.on('open', function() {
+            conn = peer.connect("karaoke-room-" + pin);
+            conn.on('open', function() {
+                closePinModal();
+                document.getElementById('modeSelection').style.display = 'none';
+                document.getElementById('remoteView').style.display = 'block';
+                document.getElementById('connectedPinText').innerText = `방 ${pin}`;
+            });
+
+            conn.on('data', function(data) {
+                if (data.type === 'SYNC') {
+                    document.getElementById('remoteNowText').innerText = `▶ ${data.nowPlaying}`;
+                    renderRemoteQueue(data.queue);
+                }
+            });
+        });
+    }
+
+    function sendReserve(videoId) {
+        const song = songDatabase[videoId];
+        if (!song || !conn) return;
+        conn.send({ type: 'RESERVE', song: song });
+        alert(`[${song.title}]\n예약되었습니다!`);
+    }
+
+    function sendPlayNow(videoId) {
+        const song = songDatabase[videoId];
+        if (!song || !conn) return;
+        conn.send({ type: 'PLAY_NOW', song: song });
+    }
+
+    function sendSkip() {
+        if (conn) conn.send({ type: 'SKIP' });
+    }
+
+    function sendDeleteQueue(idx) {
+        if (conn) conn.send({ type: 'DELETE_QUEUE', index: idx });
+    }
+
+    function renderRemoteQueue(queue) {
         const list = document.getElementById('queueList');
-        document.getElementById('queueTabBtn').innerText = `📋 예약목록 (${reservationQueue.length})`;
-        
-        if (reservationQueue.length === 0) {
-            list.innerHTML = '<div class="empty-msg">예약된 곡이 없습니다.</div>';
+        document.getElementById('remoteQueueTabBtn').innerText = `📋 예약목록 (${queue.length})`;
+        if (queue.length === 0) {
+            list.innerHTML = '<div style="text-align:center; color:#666; padding:30px;">예약된 곡이 없습니다.</div>';
             return;
         }
-
         list.innerHTML = '';
-        reservationQueue.forEach((item, idx) => {
+        queue.forEach((item, idx) => {
             const li = document.createElement('li');
             li.className = 'music-item';
             li.innerHTML = `
-                <span style="font-weight:bold; color:#ff0055; margin-right:8px; font-size:1.1rem;">${idx + 1}</span>
+                <span style="font-weight:bold; color:#00c6ff; margin-right:8px;">${idx+1}</span>
                 <img src="${item.thumbnail}">
-                <div class="music-info">
-                    <div class="music-title">${escapeHtml(item.title)}</div>
-                    <div class="music-channel">${escapeHtml(item.channel)}</div>
-                </div>
-                <div class="btn-group">
-                    <a class="act-btn btn-play" href="https://www.youtube.com/watch?v=${item.videoId}">시작</a>
-                    <button class="act-btn btn-del" onclick="removeQueue(${idx})">취소</button>
-                </div>
+                <div class="music-info"><div class="music-title">${escapeHtml(item.title)}</div></div>
+                <button class="act-btn btn-del" onclick="sendDeleteQueue(${idx})">취소</button>
             `;
             list.appendChild(li);
         });
     }
 
-    function removeQueue(index) {
-        reservationQueue.splice(index, 1);
-        updateQueueUI();
-        updateNowBox();
-    }
-
-    // 애창곡 UI
-    function updateFavoritesUI() {
-        const list = document.getElementById('favList');
-        if (favoriteList.length === 0) {
-            list.innerHTML = '<div class="empty-msg">등록된 애창곡이 없습니다.</div>';
-            return;
-        }
-
-        list.innerHTML = '';
-        favoriteList.forEach((item) => {
-            songDatabase[item.videoId] = item;
-            const li = document.createElement('li');
-            li.className = 'music-item';
-            li.innerHTML = `
-                <img src="${item.thumbnail}">
-                <div class="music-info">
-                    <div class="music-title">${escapeHtml(item.title)}</div>
-                    <div class="music-channel">${escapeHtml(item.channel)}</div>
-                </div>
-                <div class="btn-group">
-                    <a class="act-btn btn-play" href="https://www.youtube.com/watch?v=${item.videoId}">시작</a>
-                    <button class="act-btn btn-reserve" onclick="reserveSong('${item.videoId}')">예약</button>
-                    <button class="act-btn btn-del" onclick="toggleFavorite('${item.videoId}')">삭제</button>
-                </div>
-            `;
-            list.appendChild(li);
-        });
-    }
-
-    // 검색 실행
+    // 유튜브 검색 (리모컨)
     async function executeSearch() {
         const query = document.getElementById('searchInput').value.trim();
         const list = document.getElementById('searchResults');
+        if (!query) return alert('노래 제목을 입력하세요!');
 
-        if (!query) return alert('노래 제목이나 가수를 입력해주세요!');
-
-        switchTab('searchTab', document.querySelectorAll('.tab-btn')[0]);
-        list.innerHTML = '<div class="empty-msg">유튜브에서 최고 음질 반주 찾는 중...</div>';
-
+        list.innerHTML = '<div style="text-align:center; color:#aaa; padding:30px;">검색 중...</div>';
         const fullQuery = `${query} ${currentFilter}`;
-        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${encodeURIComponent(fullQuery)}&type=video&key=${API_KEY}`;
+        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=12&q=${encodeURIComponent(fullQuery)}&type=video&key=${API_KEY}`;
 
         try {
             const res = await fetch(requestUrl);
             const data = await res.json();
-            
-            if (data.error) {
-                list.innerHTML = `<div class="empty-msg" style="color:#ff4444;">API 오류: ${data.error.message}</div>`;
-                return;
-            }
-
-            if (!data.items || data.items.length === 0) {
-                list.innerHTML = '<div class="empty-msg">검색 결과가 없습니다.</div>';
-                return;
-            }
-
             list.innerHTML = '';
             data.items.forEach(item => {
                 const vid = item.id.videoId;
-                const songData = {
-                    videoId: vid,
-                    title: item.snippet.title,
-                    thumbnail: item.snippet.thumbnails.default.url,
-                    channel: item.snippet.channelTitle
-                };
-                
+                const songData = { videoId: vid, title: item.snippet.title, thumbnail: item.snippet.thumbnails.default.url };
                 songDatabase[vid] = songData;
 
                 const li = document.createElement('li');
                 li.className = 'music-item';
                 li.innerHTML = `
                     <img src="${songData.thumbnail}">
-                    <div class="music-info">
-                        <div class="music-title">${escapeHtml(songData.title)}</div>
-                        <div class="music-channel">${escapeHtml(songData.channel)}</div>
-                    </div>
+                    <div class="music-info"><div class="music-title">${escapeHtml(songData.title)}</div></div>
                     <div class="btn-group">
-                        <a class="act-btn btn-play" href="https://www.youtube.com/watch?v=${vid}">시작</a>
-                        <button class="act-btn btn-reserve" onclick="reserveSong('${vid}')">예약</button>
-                        <button class="act-btn btn-fav" onclick="toggleFavorite('${vid}')">⭐</button>
+                        <button class="act-btn btn-play" onclick="sendPlayNow('${vid}')">시작</button>
+                        <button class="act-btn btn-reserve" onclick="sendReserve('${vid}')">예약</button>
                     </div>
                 `;
                 list.appendChild(li);
             });
-        } catch (err) {
-            list.innerHTML = '<div class="empty-msg">검색 요청 실패</div>';
-        }
+        } catch (e) { list.innerHTML = '검색 실패'; }
     }
 
-    function switchTab(tabId, btnElement) {
-        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
-        
-        document.getElementById(tabId).classList.add('active');
-        btnElement.classList.add('active');
-
-        if (tabId === 'favTab') updateFavoritesUI();
+    function switchTab(tabId, btn) {
+        document.getElementById('searchTab').style.display = tabId === 'searchTab' ? 'block' : 'none';
+        document.getElementById('queueTab').style.display = tabId === 'queueTab' ? 'block' : 'none';
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
     }
 
     function escapeHtml(text) {
@@ -319,8 +379,6 @@
     }
 
     document.addEventListener("DOMContentLoaded", () => {
-        document.getElementById('searchInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') executeSearch(); });
-        
         document.querySelectorAll('.filter-btn').forEach(btn => {
             btn.addEventListener('click', function() {
                 document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -329,12 +387,7 @@
                 if (document.getElementById('searchInput').value.trim() !== '') executeSearch();
             });
         });
-
-        favoriteList.forEach(item => songDatabase[item.videoId] = item);
-        updateFavoritesUI();
-        updateNowBox();
     });
 </script>
-
 </body>
 </html>
