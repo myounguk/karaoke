@@ -4,30 +4,30 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>우리집 무선 노래방 시스템</title>
-    <!-- 유튜브 API & 실시간 통신 라이브러리 -->
+    <!-- 유튜브 공식 API & 초고속 실시간 통신 라이브러리 -->
     <script src="https://www.youtube.com/iframe_api"></script>
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background-color: #121212; color: #fff; text-align: center; }
         
-        /* 모드 선택 화면 */
+        /* 1. 모드 선택 */
         #modeSelection { padding: 40px 20px; max-width: 500px; margin: 0 auto; }
         .mode-btn { width: 100%; padding: 20px; margin: 15px 0; border-radius: 14px; border: none; font-size: 1.2rem; font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
         .btn-screen { background: linear-gradient(135deg, #ff0055, #ff5500); color: white; }
         .btn-remote { background: linear-gradient(135deg, #0072ff, #00c6ff); color: white; }
         .mode-desc { font-size: 0.85rem; font-weight: normal; opacity: 0.9; }
 
-        /* ================= 📺 화면 모드 ================= */
+        /* 2. 📺 화면 모드 */
         #screenView { display: none; width: 100vw; height: 100vh; background: #000; position: relative; }
-        .screen-header { position: absolute; top: 10px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: center; z-index: 10; pointer-events: none; }
+        .screen-header { position: absolute; top: 12px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: center; z-index: 10; pointer-events: none; }
         .room-badge { background: rgba(0,0,0,0.85); border: 2px solid #ff0055; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 1rem; color: #00ffcc; pointer-events: auto; }
         .screen-queue-badge { background: rgba(0,0,0,0.85); padding: 8px 16px; border-radius: 20px; font-size: 0.9rem; color: #ffbb00; }
         #player { width: 100%; height: 100%; }
         .standby-screen { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(circle, #2a2a2a 0%, #111 100%); }
-        .standby-pin { font-size: 3.5rem; font-weight: 900; color: #00ffcc; letter-spacing: 6px; margin: 15px 0; text-shadow: 0 0 25px rgba(0,255,204,0.6); }
+        .standby-pin { font-size: 4rem; font-weight: 900; color: #00ffcc; letter-spacing: 8px; margin: 15px 0; text-shadow: 0 0 25px rgba(0,255,204,0.6); }
 
-        /* ================= 📱 리모컨 모드 ================= */
+        /* 3. 📱 리모컨 모드 */
         #remoteView { display: none; max-width: 600px; margin: 0 auto; padding: 15px; text-align: left; padding-bottom: 70px; }
         .remote-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #222; padding: 10px 14px; border-radius: 10px; border: 1px solid #333; }
         .remote-status { font-size: 0.85rem; color: #00ffcc; font-weight: bold; }
@@ -60,7 +60,7 @@
         /* PIN 입력 팝업 */
         #pinModal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; }
         .pin-card { background: #222; padding: 25px; border-radius: 15px; width: 85%; max-width: 350px; border: 1px solid #444; }
-        .pin-card input { width: 100%; font-size: 2rem; text-align: center; letter-spacing: 6px; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid #555; background: #111; color: #00ffcc; outline: none; }
+        .pin-card input { width: 100%; font-size: 2.2rem; text-align: center; letter-spacing: 8px; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid #555; background: #111; color: #00ffcc; outline: none; }
     </style>
 </head>
 <body>
@@ -68,7 +68,7 @@
     <!-- 1. 초기 모드 선택 화면 -->
     <div id="modeSelection">
         <h1 style="color:#ff0055; margin-bottom: 8px;">🎤 우리집 노래방</h1>
-        <p style="color:#888; font-size:0.9rem; margin-bottom: 25px;">이 스마트폰의 역할을 선택해주세요</p>
+        <p style="color:#888; font-size:0.9rem; margin-bottom: 25px;">스마트폰 역할을 선택하세요</p>
 
         <button class="mode-btn btn-screen" onclick="startScreenMode()">
             📺 화면 및 스피커 모드
@@ -89,9 +89,9 @@
         </div>
         <div style="width:100%; height:100%;">
             <div class="standby-screen" id="standbyScreen">
-                <h2 style="color:#fff;" id="standbyTitle">📡 서버 연결 중...</h2>
+                <h2 style="color:#fff;" id="standbyTitle">🎤 노래방 대기 중</h2>
                 <p style="color:#aaa; margin-top:10px;">리모컨 폰에서 아래 <span style="color:#00ffcc;">4자리 번호</span>를 입력하세요</p>
-                <div class="standby-pin" id="bigPinDisplay">....</div>
+                <div class="standby-pin" id="bigPinDisplay">0000</div>
                 <p style="color:#ff0055; font-size:0.9rem;">블루투스 스피커를 이 폰에 연결하세요 🔊</p>
             </div>
             <div id="player" style="display:none;"></div>
@@ -102,7 +102,7 @@
     <div id="remoteView">
         <div class="remote-top">
             <div>
-                <div style="font-size:0.75rem; color:#888;">연결된 노래방: <b id="connectedPinText" style="color:#00c6ff;">-</b></div>
+                <div style="font-size:0.75rem; color:#888;">연결된 방: <b id="connectedPinText" style="color:#00c6ff;">-</b></div>
                 <div class="remote-status" id="remoteNowText">🎵 대기 중...</div>
             </div>
             <button class="skip-btn" onclick="sendSkip()">⏭️ 다음곡/취소</button>
@@ -149,13 +149,16 @@
 
 <script>
     const API_KEY = "AIzaSyALq1B_EC3qDgpL6bCWRqCS3JGNO3GDD54";
-    let peer = null;
-    let conn = null;
+    const MQTT_BROKER = "broker.emqx.io";
+    const MQTT_PORT = 8084; // WebSocket Secure 포트
+
+    let mqttClient = null;
+    let roomPin = "";
     let currentFilter = "TJ 노래방";
     let songDatabase = {};
 
     // ==========================================
-    // 📺 화면 모드 로직
+    // 📺 화면 모드 (Screen Mode)
     // ==========================================
     let ytPlayer = null;
     let screenQueue = [];
@@ -165,37 +168,31 @@
         document.getElementById('modeSelection').style.display = 'none';
         document.getElementById('screenView').style.display = 'block';
 
-        // 4자리 고유 번호 생성
-        const pin = Math.floor(1000 + Math.random() * 9000).toString();
-        const peerRoomId = "kr-karaoke-" + pin;
+        // 4자리 PIN 생성
+        roomPin = Math.floor(1000 + Math.random() * 9000).toString();
+        document.getElementById('screenPinDisplay').innerText = roomPin;
+        document.getElementById('bigPinDisplay').innerText = roomPin;
 
-        // PeerJS 연결 생성
-        peer = new Peer(peerRoomId);
+        const clientId = "screen_" + Math.random().toString(16).substr(2, 8);
+        mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
 
-        // 통신 서버 등록 완료 시 번호 공개!
-        peer.on('open', function(id) {
-            document.getElementById('standbyTitle').innerText = "🎤 노래방 대기 중";
-            document.getElementById('screenPinDisplay').innerText = pin;
-            document.getElementById('bigPinDisplay').innerText = pin;
+        mqttClient.onMessageArrived = function(message) {
+            const data = JSON.parse(message.payloadString);
+            handleRemoteCommand(data);
+        };
+
+        mqttClient.connect({
+            useSSL: true,
+            onSuccess: function() {
+                // 리모컨 명령 수신 채널 구독
+                mqttClient.subscribe(`karaoke/${roomPin}/cmd`);
+            },
+            onFailure: function(e) {
+                alert("서버 연결 실패! 새로고침 해주세요.");
+            }
         });
 
-        peer.on('error', function(err) {
-            alert('통신 서버 접속 실패. 새로고침 후 다시 시도해주세요.');
-        });
-
-        // 리모컨 접속 수신
-        peer.on('connection', function(connection) {
-            conn = connection;
-            conn.on('data', function(data) {
-                handleRemoteCommand(data);
-            });
-            // 접속 완료 안내
-            conn.on('open', function() {
-                broadcastState();
-            });
-        });
-
-        // 유튜브 플레이어 세팅
+        // 유튜브 플레이어 준비
         ytPlayer = new YT.Player('player', {
             height: '100%',
             width: '100%',
@@ -260,17 +257,19 @@
     }
 
     function broadcastState(currentTitle) {
-        if (conn && conn.open) {
-            conn.send({
-                type: 'SYNC',
+        if (mqttClient && mqttClient.isConnected()) {
+            const payload = JSON.stringify({
                 nowPlaying: currentTitle || (isPlaying ? "노래 재생 중" : "대기 중..."),
                 queue: screenQueue
             });
+            const msg = new Paho.MQTT.Message(payload);
+            msg.destinationName = `karaoke/${roomPin}/state`;
+            mqttClient.send(msg);
         }
     }
 
     // ==========================================
-    // 📱 리모컨 모드 로직
+    // 📱 리모컨 모드 (Remote Mode)
     // ==========================================
     function openPinModal() { document.getElementById('pinModal').style.display = 'flex'; }
     function closePinModal() { document.getElementById('pinModal').style.display = 'none'; }
@@ -286,22 +285,20 @@
 
         btn.innerText = "연결 중... ⏳";
         btn.disabled = true;
+        roomPin = pin;
 
-        if (!peer) {
-            peer = new Peer();
-        }
+        const clientId = "remote_" + Math.random().toString(16).substr(2, 8);
+        mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
 
-        let connectionTimeout = setTimeout(() => {
-            btn.innerText = "연결하기";
-            btn.disabled = false;
-            alert("연결에 실패했습니다.\n1. 화면 폰의 번호가 맞는지 확인해주세요.\n2. 화면 폰이 '🎤 노래방 대기 중' 상태인지 확인해주세요.");
-        }, 6000);
+        mqttClient.onMessageArrived = function(message) {
+            const data = JSON.parse(message.payloadString);
+            document.getElementById('remoteNowText').innerText = `▶ ${data.nowPlaying}`;
+            renderRemoteQueue(data.queue);
+        };
 
-        peer.on('open', function() {
-            conn = peer.connect("kr-karaoke-" + pin);
-
-            conn.on('open', function() {
-                clearTimeout(connectionTimeout);
+        mqttClient.connect({
+            useSSL: true,
+            onSuccess: function() {
                 btn.innerText = "연결하기";
                 btn.disabled = false;
                 closePinModal();
@@ -309,43 +306,45 @@
                 document.getElementById('modeSelection').style.display = 'none';
                 document.getElementById('remoteView').style.display = 'block';
                 document.getElementById('connectedPinText').innerText = `방 ${pin}`;
-            });
 
-            conn.on('data', function(data) {
-                if (data.type === 'SYNC') {
-                    document.getElementById('remoteNowText').innerText = `▶ ${data.nowPlaying}`;
-                    renderRemoteQueue(data.queue);
-                }
-            });
+                // 상태 수신 채널 구독
+                mqttClient.subscribe(`karaoke/${roomPin}/state`);
+            },
+            onFailure: function(e) {
+                btn.innerText = "연결하기";
+                btn.disabled = false;
+                alert("연결 실패! 인터넷 연결을 확인해주세요.");
+            }
         });
+    }
 
-        peer.on('error', function(err) {
-            clearTimeout(connectionTimeout);
-            btn.innerText = "연결하기";
-            btn.disabled = false;
-            alert("통신 연결 오류: " + err.type);
-        });
+    function sendCommand(data) {
+        if (mqttClient && mqttClient.isConnected()) {
+            const msg = new Paho.MQTT.Message(JSON.stringify(data));
+            msg.destinationName = `karaoke/${roomPin}/cmd`;
+            mqttClient.send(msg);
+        }
     }
 
     function sendReserve(videoId) {
         const song = songDatabase[videoId];
-        if (!song || !conn) return;
-        conn.send({ type: 'RESERVE', song: song });
+        if (!song) return;
+        sendCommand({ type: 'RESERVE', song: song });
         alert(`[${song.title}]\n예약되었습니다!`);
     }
 
     function sendPlayNow(videoId) {
         const song = songDatabase[videoId];
-        if (!song || !conn) return;
-        conn.send({ type: 'PLAY_NOW', song: song });
+        if (!song) return;
+        sendCommand({ type: 'PLAY_NOW', song: song });
     }
 
     function sendSkip() {
-        if (conn) conn.send({ type: 'SKIP' });
+        sendCommand({ type: 'SKIP' });
     }
 
     function sendDeleteQueue(idx) {
-        if (conn) conn.send({ type: 'DELETE_QUEUE', index: idx });
+        sendCommand({ type: 'DELETE_QUEUE', index: idx });
     }
 
     function renderRemoteQueue(queue) {
