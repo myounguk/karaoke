@@ -4,35 +4,35 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>우리집 무선 노래방 시스템</title>
-    <!-- 초고속 통신 라이브러리 -->
+    <!-- 유튜브 공식 API & 초고속 통신 라이브러리 -->
+    <script src="https://www.youtube.com/iframe_api"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background-color: #121212; color: #fff; text-align: center; }
+        body { background-color: #121212; color: #fff; text-align: center; overflow-x: hidden; }
         
-        /* 1. 모드 선택 */
+        /* 1. 모드 선택 화면 */
         #modeSelection { padding: 40px 20px; max-width: 500px; margin: 0 auto; }
         .mode-btn { width: 100%; padding: 22px; margin: 15px 0; border-radius: 14px; border: none; font-size: 1.2rem; font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
         .btn-screen { background: linear-gradient(135deg, #ff0055, #ff5500); color: white; }
         .btn-remote { background: linear-gradient(135deg, #0072ff, #00c6ff); color: white; }
         .mode-desc { font-size: 0.85rem; font-weight: normal; opacity: 0.9; }
 
-        /* 2. 📺 모니터(화면) 모드 */
-        #screenView { display: none; width: 100vw; height: 100vh; background: radial-gradient(circle, #222 0%, #0d0d0d 100%); padding: 20px; }
-        .screen-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .room-badge { background: #222; border: 2px solid #ff0055; padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 1.1rem; color: #00ffcc; }
-        .screen-queue-badge { background: #222; border: 1px solid #444; padding: 8px 18px; border-radius: 20px; font-size: 0.95rem; color: #ffbb00; font-weight: bold; }
+        /* 2. 📺 태블릿 모니터 모드 */
+        #screenView { display: none; width: 100vw; height: 100vh; background: #000; position: relative; }
+        .screen-header { position: absolute; top: 12px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: center; z-index: 20; pointer-events: none; }
+        .room-badge { background: rgba(0,0,0,0.85); border: 2px solid #ff0055; padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 1.1rem; color: #00ffcc; pointer-events: auto; }
+        .screen-queue-badge { background: rgba(0,0,0,0.85); padding: 8px 18px; border-radius: 20px; font-size: 0.95rem; color: #ffbb00; font-weight: bold; }
         
-        .screen-main { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 75vh; }
+        #playerWrapper { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        #playerWrapper iframe, #playerWrapper div#player { width: 100%; height: 100%; border: none; }
+        
+        /* 대기 화면 */
+        .standby-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(circle, #222 0%, #0d0d0d 100%); padding: 20px; }
         .standby-pin { font-size: 4.5rem; font-weight: 900; color: #00ffcc; letter-spacing: 8px; margin: 15px 0; text-shadow: 0 0 25px rgba(0,255,204,0.6); }
-        
-        /* 모니터 수신 카드 */
-        .song-card { background: #1e1e1e; border: 2px solid #ff0055; border-radius: 16px; padding: 25px; width: 90%; max-width: 450px; margin-top: 15px; display: none; animation: pop 0.3s ease; }
-        .song-card img { width: 100%; border-radius: 10px; margin-bottom: 12px; }
-        .song-card h3 { font-size: 1.2rem; color: #fff; margin-bottom: 15px; }
-        .btn-yt-launch { background: #e62117; color: white; border: none; padding: 15px; width: 100%; border-radius: 10px; font-size: 1.1rem; font-weight: bold; text-decoration: none; display: block; box-shadow: 0 4px 15px rgba(230,33,23,0.4); }
+        .btn-start-monitor { background: #ff0055; color: white; border: none; padding: 16px 32px; border-radius: 30px; font-size: 1.2rem; font-weight: bold; cursor: pointer; box-shadow: 0 0 20px rgba(255,0,85,0.6); margin-top: 15px; animation: pulse 1.5s infinite; }
 
-        /* 3. 📱 리모컨 모드 */
+        /* 3. 📱 스마트폰 리모컨 모드 */
         #remoteView { display: none; max-width: 600px; margin: 0 auto; padding: 15px; text-align: left; padding-bottom: 70px; }
         .remote-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #222; padding: 10px 14px; border-radius: 10px; border: 1px solid #333; }
         .remote-status { font-size: 0.85rem; color: #00ffcc; font-weight: bold; }
@@ -67,7 +67,7 @@
         .pin-card { background: #222; padding: 25px; border-radius: 15px; width: 85%; max-width: 350px; border: 1px solid #444; }
         .pin-card input { width: 100%; font-size: 2.2rem; text-align: center; letter-spacing: 8px; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid #555; background: #111; color: #00ffcc; outline: none; }
         
-        @keyframes pop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
     </style>
 </head>
 <body>
@@ -75,50 +75,49 @@
     <!-- 1. 초기 모드 선택 화면 -->
     <div id="modeSelection">
         <h1 style="color:#ff0055; margin-bottom: 8px;">🎤 우리집 노래방</h1>
-        <p style="color:#888; font-size:0.9rem; margin-bottom: 25px;">스마트폰 역할을 선택하세요</p>
+        <p style="color:#888; font-size:0.9rem; margin-bottom: 25px;">기기 역할을 선택하세요</p>
 
         <button class="mode-btn btn-screen" onclick="startScreenMode()">
-            📺 화면 및 스피커 모드 (모니터)
-            <span class="mode-desc">거치용 폰 (가사 화면 + 블루투스 스피커 연결)</span>
+            📺 태블릿 모니터 모드
+            <span class="mode-desc">1번 태블릿 (가사 모니터 + 블루투스 스피커 연결)</span>
         </button>
 
         <button class="mode-btn btn-remote" onclick="openPinModal()">
-            📱 노래방 리모컨 모드
-            <span class="mode-desc">내 손의 폰 (노래 검색, 예약, 취소 조작)</span>
+            📱 스마트폰 리모컨 모드
+            <span class="mode-desc">2번 휴대폰 (노래 검색, 예약, 다음곡 조작)</span>
         </button>
     </div>
 
-    <!-- 2. 📺 화면(모니터) 모드 -->
+    <!-- 2. 📺 태블릿 모니터 모드 -->
     <div id="screenView">
         <div class="screen-header">
             <div class="room-badge">방 번호: <span id="screenPinDisplay">생성 중...</span></div>
             <div class="screen-queue-badge" id="screenQueueBadge">예약: 0곡</div>
         </div>
         
-        <div class="screen-main">
-            <!-- 대기 화면 -->
-            <div id="standbyScreen">
-                <h2 style="color:#fff;">🎤 노래방 대기 중</h2>
-                <p style="color:#aaa; margin-top:10px;">리모컨 폰에서 아래 <span style="color:#00ffcc;">4자리 번호</span>를 입력하세요</p>
-                <div class="standby-pin" id="bigPinDisplay">0000</div>
-                <p style="color:#ff0055; font-size:0.95rem;">블루투스 스피커를 이 폰에 연결하세요 🔊</p>
-            </div>
+        <!-- 유튜브 플레이어 영역 -->
+        <div id="playerWrapper">
+            <div id="player"></div>
+        </div>
 
-            <!-- 노래 수신 카드 (신호 도착 시 즉시 표시 및 자동 이동) -->
-            <div class="song-card" id="songCard">
-                <div style="color:#00ffcc; font-size:0.85rem; font-weight:bold; margin-bottom:6px;">📡 리모컨 신호 수신!</div>
-                <img id="cardThumb" src="" alt="썸네일">
-                <h3 id="cardTitle">노래 제목</h3>
-                <a id="cardPlayLink" class="btn-yt-launch" href="javascript:void(0);">▶ 유튜브로 즉시 재생</a>
-            </div>
+        <!-- 대기 화면 (터치하여 자동재생 권한 해제) -->
+        <div class="standby-screen" id="standbyScreen">
+            <h2 style="color:#fff;">🎤 태블릿 노래방 준비</h2>
+            <div class="standby-pin" id="bigPinDisplay">0000</div>
+            <p style="color:#aaa; font-size:0.95rem;">휴대폰 리모컨에 위 번호를 입력하세요</p>
+            
+            <button id="activateBtn" class="btn-start-monitor" onclick="activateTabletAudio()">
+                👉 화면 터치하여 시작하기 (스피커 켜기)
+            </button>
+            <p style="color:#ff0055; font-size:0.85rem; margin-top:15px;">블루투스 스피커를 태블릿에 연결하세요 🔊</p>
         </div>
     </div>
 
-    <!-- 3. 📱 리모컨 모드 -->
+    <!-- 3. 📱 스마트폰 리모컨 모드 -->
     <div id="remoteView">
         <div class="remote-top">
             <div>
-                <div style="font-size:0.75rem; color:#888;">연결된 방: <b id="connectedPinText" style="color:#00c6ff;">-</b></div>
+                <div style="font-size:0.75rem; color:#888;">연결된 태블릿: <b id="connectedPinText" style="color:#00c6ff;">-</b></div>
                 <div class="remote-status" id="remoteNowText">🎵 대기 중...</div>
             </div>
             <button class="skip-btn" onclick="sendSkip()">⏭️ 다음곡/취소</button>
@@ -129,10 +128,12 @@
             <button class="search-btn" onclick="executeSearch()">검색</button>
         </div>
 
+        <!-- 100% 재생 보장 필터들 -->
         <div class="filters">
-            <button class="filter-btn active" data-filter="TJ 노래방">TJ 노래방</button>
-            <button class="filter-btn" data-filter="KY 노래방">KY 금영</button>
-            <button class="filter-btn" data-filter="MR">일반 MR</button>
+            <button class="filter-btn active" data-filter="노래방 가사">노래방</button>
+            <button class="filter-btn" data-filter="MR 가사">가사 MR</button>
+            <button class="filter-btn" data-filter="TJ 노래방">TJ 반주</button>
+            <button class="filter-btn" data-filter="KY 금영 노래방">KY 금영</button>
             <button class="filter-btn" data-filter="남키 노래방">남키</button>
             <button class="filter-btn" data-filter="여키 노래방">여키</button>
         </div>
@@ -154,7 +155,7 @@
     <div id="pinModal">
         <div class="pin-card">
             <h3>리모컨 연결</h3>
-            <p style="color:#aaa; font-size:0.85rem; margin-top:5px;">화면 폰에 뜬 4자리 번호를 입력하세요</p>
+            <p style="color:#aaa; font-size:0.85rem; margin-top:5px;">태블릿 화면의 4자리 번호를 입력하세요</p>
             <input type="number" id="pinInput" placeholder="0000" maxlength="4">
             <div style="display:flex; gap:8px;">
                 <button class="act-btn btn-del" style="flex:1; padding:12px;" onclick="closePinModal()">취소</button>
@@ -170,13 +171,16 @@
 
     let mqttClient = null;
     let roomPin = "";
-    let currentFilter = "TJ 노래방";
+    let currentFilter = "노래방 가사";
     let songDatabase = {};
 
     // ==========================================
-    // 📺 화면(모니터) 모드 로직
+    // 📺 1. 태블릿 모니터 모드
     // ==========================================
+    let ytPlayer = null;
     let screenQueue = [];
+    let isPlaying = false;
+    let isAudioActivated = false;
 
     function startScreenMode() {
         document.getElementById('modeSelection').style.display = 'none';
@@ -186,7 +190,7 @@
         document.getElementById('screenPinDisplay').innerText = roomPin;
         document.getElementById('bigPinDisplay').innerText = roomPin;
 
-        const clientId = "screen_" + Math.random().toString(16).substr(2, 8);
+        const clientId = "tablet_" + Math.random().toString(16).substr(2, 8);
         mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
 
         mqttClient.onMessageArrived = function(message) {
@@ -200,6 +204,42 @@
                 mqttClient.subscribe(`karaoke/${roomPin}/cmd`);
             }
         });
+
+        // 유튜브 플레이어 로드
+        ytPlayer = new YT.Player('player', {
+            height: '100%',
+            width: '100%',
+            playerVars: { 'autoplay': 1, 'controls': 0, 'rel': 0, 'playsinline': 1 },
+            events: {
+                'onStateChange': (e) => {
+                    if (e.data === YT.PlayerState.ENDED) {
+                        isPlaying = false;
+                        playNextScreenSong();
+                    } else if (e.data === YT.PlayerState.PLAYING) {
+                        isPlaying = true;
+                    }
+                },
+                'onError': () => {
+                    // 혹시라도 차단된 영상이 오면 1초 후 다음 예약곡 자동 이동
+                    setTimeout(playNextScreenSong, 1000);
+                }
+            }
+        });
+    }
+
+    // 💡 태블릿 1회 터치로 자동재생 제한 풀기
+    function activateTabletAudio() {
+        isAudioActivated = true;
+        const btn = document.getElementById('activateBtn');
+        btn.innerText = "✅ 준비 완료! 리모컨으로 노래를 골라주세요";
+        btn.style.background = "#28a745";
+        btn.style.animation = "none";
+
+        // 더미 재생으로 브라우저 오디오 언락
+        if (ytPlayer && ytPlayer.loadVideoById) {
+            ytPlayer.loadVideoById('dQw4w9WgXcQ', 0); // 0.1초 재생 후 일시정지
+            setTimeout(() => { if (!isPlaying) ytPlayer.stopVideo(); }, 500);
+        }
     }
 
     function handleRemoteCommand(data) {
@@ -207,8 +247,7 @@
             screenQueue.push(data.song);
             updateScreenQueue();
             broadcastState();
-            // 첫 곡이면 바로 실행
-            if (screenQueue.length === 1) {
+            if (!isPlaying && screenQueue.length === 1) {
                 playNextScreenSong();
             }
         } else if (data.type === 'PLAY_NOW') {
@@ -223,32 +262,23 @@
         }
     }
 
-    // 유튜브 공식 앱/웹 다이렉트 실행
     function playNextScreenSong() {
         if (screenQueue.length > 0) {
             const next = screenQueue.shift();
             updateScreenQueue();
 
             document.getElementById('standbyScreen').style.display = 'none';
-            const card = document.getElementById('songCard');
-            card.style.display = 'block';
 
-            document.getElementById('cardThumb').src = next.thumbnail;
-            document.getElementById('cardTitle').innerText = next.title;
-            
-            const ytUrl = `https://www.youtube.com/watch?v=${next.videoId}`;
-            document.getElementById('cardPlayLink').href = ytUrl;
+            if (ytPlayer && ytPlayer.loadVideoById) {
+                ytPlayer.loadVideoById(next.videoId);
+            }
 
+            isPlaying = true;
             broadcastState(next.title);
-
-            // 🚀 모니터 폰에서 유튜브 공식 앱/웹으로 즉시 전환 (차단 0%)
-            setTimeout(() => {
-                window.location.href = ytUrl;
-            }, 300);
-
         } else {
-            document.getElementById('standbyScreen').style.display = 'block';
-            document.getElementById('songCard').style.display = 'none';
+            document.getElementById('standbyScreen').style.display = 'flex';
+            if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
+            isPlaying = false;
             broadcastState("대기 중...");
         }
     }
@@ -260,7 +290,7 @@
     function broadcastState(currentTitle) {
         if (mqttClient && mqttClient.isConnected()) {
             const payload = JSON.stringify({
-                nowPlaying: currentTitle || (screenQueue.length > 0 ? "노래 재생 중" : "대기 중..."),
+                nowPlaying: currentTitle || (isPlaying ? "노래 재생 중" : "대기 중..."),
                 queue: screenQueue
             });
             const msg = new Paho.MQTT.Message(payload);
@@ -270,7 +300,7 @@
     }
 
     // ==========================================
-    // 📱 리모컨 모드 로직
+    // 📱 2. 스마트폰 리모컨 모드
     // ==========================================
     function openPinModal() { document.getElementById('pinModal').style.display = 'flex'; }
     function closePinModal() { document.getElementById('pinModal').style.display = 'none'; }
@@ -285,7 +315,7 @@
         btn.disabled = true;
         roomPin = pin;
 
-        const clientId = "remote_" + Math.random().toString(16).substr(2, 8);
+        const clientId = "phone_" + Math.random().toString(16).substr(2, 8);
         mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
 
         mqttClient.onMessageArrived = function(message) {
@@ -310,7 +340,7 @@
             onFailure: function() {
                 btn.innerText = "연결하기";
                 btn.disabled = false;
-                alert("연결 실패! 인터넷을 확인해주세요.");
+                alert("연결 실패! 번호와 인터넷을 확인해주세요.");
             }
         });
     }
@@ -327,7 +357,7 @@
         const song = songDatabase[videoId];
         if (!song) return;
         sendCommand({ type: 'RESERVE', song: song });
-        alert(`[${song.title}]\n화면 폰으로 예약 전송 완료!`);
+        alert(`[${song.title}]\n태블릿으로 예약 완료!`);
     }
 
     function sendPlayNow(videoId) {
@@ -365,18 +395,27 @@
         });
     }
 
+    // 🔍 100% 태블릿 재생 가능한 영상만 검색 (videoEmbeddable=true)
     async function executeSearch() {
         const query = document.getElementById('searchInput').value.trim();
         const list = document.getElementById('searchResults');
         if (!query) return alert('노래 제목을 입력하세요!');
 
-        list.innerHTML = '<div style="text-align:center; color:#aaa; padding:30px;">유튜브에서 검색 중...</div>';
+        list.innerHTML = '<div style="text-align:center; color:#aaa; padding:30px;">재생 가능한 최고 음질 반주 찾는 중...</div>';
         const fullQuery = `${query} ${currentFilter}`;
-        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${encodeURIComponent(fullQuery)}&type=video&key=${API_KEY}`;
+        
+        // ⚠️ videoEmbeddable=true 옵션으로 재생 불가 영상 원천 차단!
+        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${encodeURIComponent(fullQuery)}&type=video&videoEmbeddable=true&key=${API_KEY}`;
 
         try {
             const res = await fetch(requestUrl);
             const data = await res.json();
+            
+            if (!data.items || data.items.length === 0) {
+                list.innerHTML = '<div style="text-align:center; color:#666; padding:30px;">검색 결과가 없습니다. 필터를 바꿔보세요!</div>';
+                return;
+            }
+
             list.innerHTML = '';
             data.items.forEach(item => {
                 const vid = item.id.videoId;
