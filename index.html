@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>우리집 무선 노래방 시스템</title>
-    <!-- 유튜브 API & 실시간 무선 통신 라이브러리 -->
+    <!-- 유튜브 API & 실시간 통신 라이브러리 -->
     <script src="https://www.youtube.com/iframe_api"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <style>
@@ -18,14 +18,14 @@
         .btn-remote { background: linear-gradient(135deg, #0072ff, #00c6ff); color: white; }
         .mode-desc { font-size: 0.85rem; font-weight: normal; opacity: 0.9; }
 
-        /* ================= 📺 화면 모드 (플레이어 전용) ================= */
+        /* ================= 📺 화면 모드 ================= */
         #screenView { display: none; width: 100vw; height: 100vh; background: #000; position: relative; }
         .screen-header { position: absolute; top: 10px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: center; z-index: 10; pointer-events: none; }
-        .room-badge { background: rgba(0,0,0,0.75); border: 2px solid #ff0055; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 1rem; color: #00ffcc; pointer-events: auto; }
-        .screen-queue-badge { background: rgba(0,0,0,0.75); padding: 6px 14px; border-radius: 20px; font-size: 0.9rem; color: #ffbb00; }
+        .room-badge { background: rgba(0,0,0,0.85); border: 2px solid #ff0055; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 1rem; color: #00ffcc; pointer-events: auto; }
+        .screen-queue-badge { background: rgba(0,0,0,0.85); padding: 8px 16px; border-radius: 20px; font-size: 0.9rem; color: #ffbb00; }
         #player { width: 100%; height: 100%; }
         .standby-screen { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(circle, #2a2a2a 0%, #111 100%); }
-        .standby-pin { font-size: 3rem; font-weight: 900; color: #00ffcc; letter-spacing: 4px; margin: 15px 0; text-shadow: 0 0 20px rgba(0,255,204,0.5); }
+        .standby-pin { font-size: 3.5rem; font-weight: 900; color: #00ffcc; letter-spacing: 6px; margin: 15px 0; text-shadow: 0 0 25px rgba(0,255,204,0.6); }
 
         /* ================= 📱 리모컨 모드 ================= */
         #remoteView { display: none; max-width: 600px; margin: 0 auto; padding: 15px; text-align: left; padding-bottom: 70px; }
@@ -50,7 +50,6 @@
         .music-item img { width: 75px; height: 45px; object-fit: cover; border-radius: 4px; margin-right: 10px; }
         .music-info { flex: 1; overflow: hidden; margin-right: 8px; }
         .music-title { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #eee; }
-        .music-channel { font-size: 0.75rem; color: #777; margin-top: 2px; }
 
         .btn-group { display: flex; gap: 5px; }
         .act-btn { border: none; padding: 7px 12px; border-radius: 5px; font-size: 0.8rem; cursor: pointer; font-weight: bold; }
@@ -58,48 +57,48 @@
         .btn-reserve { background: #ffbb00; color: #111; }
         .btn-del { background: #555; color: white; }
 
-        /* PIN 입력 모달 */
+        /* PIN 입력 팝업 */
         #pinModal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; }
         .pin-card { background: #222; padding: 25px; border-radius: 15px; width: 85%; max-width: 350px; border: 1px solid #444; }
-        .pin-card input { width: 100%; font-size: 1.8rem; text-align: center; letter-spacing: 5px; padding: 10px; margin: 15px 0; border-radius: 8px; border: 1px solid #555; background: #111; color: #00ffcc; }
+        .pin-card input { width: 100%; font-size: 2rem; text-align: center; letter-spacing: 6px; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid #555; background: #111; color: #00ffcc; outline: none; }
     </style>
 </head>
 <body>
 
-    <!-- 1. 초기 역할 선택 화면 -->
+    <!-- 1. 초기 모드 선택 화면 -->
     <div id="modeSelection">
         <h1 style="color:#ff0055; margin-bottom: 8px;">🎤 우리집 노래방</h1>
         <p style="color:#888; font-size:0.9rem; margin-bottom: 25px;">이 스마트폰의 역할을 선택해주세요</p>
 
         <button class="mode-btn btn-screen" onclick="startScreenMode()">
             📺 화면 및 스피커 모드
-            <span class="mode-desc">TV 연결폰 / 거치용 폰 (가사 화면 + 블루투스 스피커)</span>
+            <span class="mode-desc">거치용 폰 (가사 화면 + 블루투스 스피커 연결)</span>
         </button>
 
         <button class="mode-btn btn-remote" onclick="openPinModal()">
             📱 노래방 리모컨 모드
-            <span class="mode-desc">내 손에 쥘 폰 (노래 검색, 예약, 취소 조작)</span>
+            <span class="mode-desc">내 손의 폰 (노래 검색, 예약, 취소 조작)</span>
         </button>
     </div>
 
-    <!-- 2. 📺 화면 모드 (스피커 연결 폰) -->
+    <!-- 2. 📺 화면 모드 -->
     <div id="screenView">
         <div class="screen-header">
-            <div class="room-badge">방 번호: <span id="screenPinDisplay">생성중...</span></div>
+            <div class="room-badge">방 번호: <span id="screenPinDisplay">생성 중...</span></div>
             <div class="screen-queue-badge" id="screenQueueBadge">예약: 0곡</div>
         </div>
-        <div id="playerContainer" style="width:100%; height:100%;">
+        <div style="width:100%; height:100%;">
             <div class="standby-screen" id="standbyScreen">
-                <h2 style="color:#fff;">🎤 노래방 대기 중</h2>
+                <h2 style="color:#fff;" id="standbyTitle">📡 서버 연결 중...</h2>
                 <p style="color:#aaa; margin-top:10px;">리모컨 폰에서 아래 <span style="color:#00ffcc;">4자리 번호</span>를 입력하세요</p>
-                <div class="standby-pin" id="bigPinDisplay">----</div>
-                <p style="color:#ff0055; font-size:0.9rem;">블루투스 스피커를 이 폰에 연결해두세요 🔊</p>
+                <div class="standby-pin" id="bigPinDisplay">....</div>
+                <p style="color:#ff0055; font-size:0.9rem;">블루투스 스피커를 이 폰에 연결하세요 🔊</p>
             </div>
             <div id="player" style="display:none;"></div>
         </div>
     </div>
 
-    <!-- 3. 📱 리모컨 모드 (내 손의 폰) -->
+    <!-- 3. 📱 리모컨 모드 -->
     <div id="remoteView">
         <div class="remote-top">
             <div>
@@ -117,7 +116,7 @@
         <div class="filters">
             <button class="filter-btn active" data-filter="TJ 노래방">TJ 노래방</button>
             <button class="filter-btn" data-filter="KY 노래방">KY 금영</button>
-            <button class="filter-btn" data-filter="노래방 가사">일반 노래방</button>
+            <button class="filter-btn" data-filter="MR">MR</button>
             <button class="filter-btn" data-filter="남키 노래방">남키</button>
             <button class="filter-btn" data-filter="여키 노래방">여키</button>
         </div>
@@ -135,15 +134,15 @@
         </div>
     </div>
 
-    <!-- PIN 번호 입력 모달 -->
+    <!-- PIN 번호 입력 팝업 창 -->
     <div id="pinModal">
         <div class="pin-card">
             <h3>리모컨 연결</h3>
             <p style="color:#aaa; font-size:0.85rem; margin-top:5px;">화면 폰에 뜬 4자리 번호를 입력하세요</p>
             <input type="number" id="pinInput" placeholder="0000" maxlength="4">
             <div style="display:flex; gap:8px;">
-                <button class="act-btn btn-del" style="flex:1;" onclick="closePinModal()">취소</button>
-                <button class="act-btn btn-play" style="flex:1;" onclick="connectToScreen()">연결하기</button>
+                <button class="act-btn btn-del" style="flex:1; padding:12px;" onclick="closePinModal()">취소</button>
+                <button id="connectSubmitBtn" class="act-btn btn-play" style="flex:1; padding:12px;" onclick="connectToScreen()">연결하기</button>
             </div>
         </div>
     </div>
@@ -156,10 +155,9 @@
     let songDatabase = {};
 
     // ==========================================
-    // 📺 1. 화면 모드 (Screen Mode 로직)
+    // 📺 화면 모드 로직
     // ==========================================
     let ytPlayer = null;
-    let isPlayerReady = false;
     let screenQueue = [];
     let isPlaying = false;
 
@@ -167,47 +165,56 @@
         document.getElementById('modeSelection').style.display = 'none';
         document.getElementById('screenView').style.display = 'block';
 
-        // 4자리 랜덤 PIN 생성 (예: 2841)
+        // 4자리 고유 번호 생성
         const pin = Math.floor(1000 + Math.random() * 9000).toString();
-        document.getElementById('screenPinDisplay').innerText = pin;
-        document.getElementById('bigPinDisplay').innerText = pin;
+        const peerRoomId = "kr-karaoke-" + pin;
 
-        // PeerJS P2P 통신 방 생성
-        peer = new Peer("karaoke-room-" + pin);
+        // PeerJS 연결 생성
+        peer = new Peer(peerRoomId);
 
+        // 통신 서버 등록 완료 시 번호 공개!
+        peer.on('open', function(id) {
+            document.getElementById('standbyTitle').innerText = "🎤 노래방 대기 중";
+            document.getElementById('screenPinDisplay').innerText = pin;
+            document.getElementById('bigPinDisplay').innerText = pin;
+        });
+
+        peer.on('error', function(err) {
+            alert('통신 서버 접속 실패. 새로고침 후 다시 시도해주세요.');
+        });
+
+        // 리모컨 접속 수신
         peer.on('connection', function(connection) {
             conn = connection;
             conn.on('data', function(data) {
                 handleRemoteCommand(data);
             });
+            // 접속 완료 안내
+            conn.on('open', function() {
+                broadcastState();
+            });
         });
 
-        // 유튜브 플레이어 로드
+        // 유튜브 플레이어 세팅
         ytPlayer = new YT.Player('player', {
             height: '100%',
             width: '100%',
             playerVars: { 'autoplay': 1, 'controls': 0, 'rel': 0, 'playsinline': 1 },
             events: {
-                'onReady': () => { isPlayerReady = true; },
-                'onStateChange': onScreenPlayerStateChange,
-                'onError': onPlayerError
+                'onStateChange': (e) => {
+                    if (e.data === YT.PlayerState.ENDED) {
+                        isPlaying = false;
+                        playNextScreenSong();
+                    } else if (e.data === YT.PlayerState.PLAYING) {
+                        isPlaying = true;
+                    }
+                },
+                'onError': () => {
+                    alert('재생 불가 영상입니다. 다음 예약곡으로 이동합니다.');
+                    playNextScreenSong();
+                }
             }
         });
-    }
-
-    function onScreenPlayerStateChange(event) {
-        if (event.data === YT.PlayerState.ENDED) {
-            isPlaying = false;
-            playNextScreenSong();
-        } else if (event.data === YT.PlayerState.PLAYING) {
-            isPlaying = true;
-        }
-    }
-
-    // 재생 오류(차단 등) 발생 시 다음곡으로 자동 스킵
-    function onPlayerError(event) {
-        alert('⚠️ 이 영상은 저작권으로 인해 다음 곡으로 자동 이동합니다.');
-        playNextScreenSong();
     }
 
     function handleRemoteCommand(data) {
@@ -242,7 +249,7 @@
         } else {
             document.getElementById('standbyScreen').style.display = 'flex';
             document.getElementById('player').style.display = 'none';
-            ytPlayer.stopVideo();
+            if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
             isPlaying = false;
             broadcastState("대기 중...");
         }
@@ -263,20 +270,42 @@
     }
 
     // ==========================================
-    // 📱 2. 리모컨 모드 (Remote Mode 로직)
+    // 📱 리모컨 모드 로직
     // ==========================================
     function openPinModal() { document.getElementById('pinModal').style.display = 'flex'; }
     function closePinModal() { document.getElementById('pinModal').style.display = 'none'; }
 
     function connectToScreen() {
         const pin = document.getElementById('pinInput').value.trim();
-        if (pin.length !== 4) return alert('4자리 숫자를 정확히 입력하세요!');
+        const btn = document.getElementById('connectSubmitBtn');
 
-        peer = new Peer();
+        if (pin.length !== 4) {
+            alert('4자리 번호를 정확히 입력해주세요!');
+            return;
+        }
+
+        btn.innerText = "연결 중... ⏳";
+        btn.disabled = true;
+
+        if (!peer) {
+            peer = new Peer();
+        }
+
+        let connectionTimeout = setTimeout(() => {
+            btn.innerText = "연결하기";
+            btn.disabled = false;
+            alert("연결에 실패했습니다.\n1. 화면 폰의 번호가 맞는지 확인해주세요.\n2. 화면 폰이 '🎤 노래방 대기 중' 상태인지 확인해주세요.");
+        }, 6000);
+
         peer.on('open', function() {
-            conn = peer.connect("karaoke-room-" + pin);
+            conn = peer.connect("kr-karaoke-" + pin);
+
             conn.on('open', function() {
+                clearTimeout(connectionTimeout);
+                btn.innerText = "연결하기";
+                btn.disabled = false;
                 closePinModal();
+
                 document.getElementById('modeSelection').style.display = 'none';
                 document.getElementById('remoteView').style.display = 'block';
                 document.getElementById('connectedPinText').innerText = `방 ${pin}`;
@@ -288,6 +317,13 @@
                     renderRemoteQueue(data.queue);
                 }
             });
+        });
+
+        peer.on('error', function(err) {
+            clearTimeout(connectionTimeout);
+            btn.innerText = "연결하기";
+            btn.disabled = false;
+            alert("통신 연결 오류: " + err.type);
         });
     }
 
@@ -333,7 +369,7 @@
         });
     }
 
-    // 유튜브 검색 (리모컨)
+    // 유튜브 검색
     async function executeSearch() {
         const query = document.getElementById('searchInput').value.trim();
         const list = document.getElementById('searchResults');
@@ -341,7 +377,7 @@
 
         list.innerHTML = '<div style="text-align:center; color:#aaa; padding:30px;">검색 중...</div>';
         const fullQuery = `${query} ${currentFilter}`;
-        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=12&q=${encodeURIComponent(fullQuery)}&type=video&key=${API_KEY}`;
+        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${encodeURIComponent(fullQuery)}&type=video&key=${API_KEY}`;
 
         try {
             const res = await fetch(requestUrl);
@@ -379,6 +415,9 @@
     }
 
     document.addEventListener("DOMContentLoaded", () => {
+        document.getElementById('searchInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') executeSearch(); });
+        document.getElementById('pinInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') connectToScreen(); });
+
         document.querySelectorAll('.filter-btn').forEach(btn => {
             btn.addEventListener('click', function() {
                 document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
