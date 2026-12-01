@@ -37,12 +37,25 @@
         .playing-glow {
             animation: activePulse 2s infinite;
         }
+        /* Fullscreen Video Frame */
+        :fullscreen #screenPlayerWrapper {
+            width: 100vw;
+            height: 100vh;
+            border-radius: 0;
+            border: none;
+        }
+        :-webkit-full-screen #screenPlayerWrapper {
+            width: 100vw;
+            height: 100vh;
+            border-radius: 0;
+            border: none;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans select-none">
 
-    <!-- Header Navigation -->
-    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-50 px-4 py-3 flex justify-between items-center">
+    <!-- Top Navigation Bar -->
+    <header id="mainHeader" class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-50 px-4 py-3 flex justify-between items-center transition-all duration-300">
         <div class="flex items-center space-x-2">
             <i class="fa-solid fa-microphone-lines text-pink-500 text-xl"></i>
             <span class="font-extrabold text-lg tracking-wider bg-clip-text text-transparent karaoke-gradient">HOME KARAOKE</span>
@@ -58,11 +71,11 @@
         </div>
     </header>
 
-    <!-- Main Content -->
+    <!-- Main Workspace -->
     <main class="flex-1 flex flex-col max-w-5xl w-full mx-auto p-3 sm:p-4">
 
         <!-- ========================================== -->
-        <!-- MODE 0: Mode Selection                     -->
+        <!-- MODE 0: INITIAL SELECTION                  -->
         <!-- ========================================== -->
         <section id="modeSelectionView" class="flex-1 flex flex-col justify-center items-center py-8">
             <div class="text-center mb-8">
@@ -77,7 +90,7 @@
                     </div>
                     <h3 class="text-xl font-bold mb-1">모니터 화면 모드</h3>
                     <span class="text-xs text-pink-400 font-semibold mb-2">태블릿 / TV / PC 추천</span>
-                    <p class="text-xs text-slate-400">블루투스 스피커와 연결하여 반주와 가사 영상을 크게 재생합니다.</p>
+                    <p class="text-xs text-slate-400">블루투스 스피커와 연결하여 반주와 가사 영상을 크게 전체화면으로 재생합니다.</p>
                 </button>
 
                 <button onclick="setupRemoteMode()" class="bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-700 hover:border-purple-500 rounded-2xl p-6 text-center transition flex flex-col items-center group shadow-xl">
@@ -86,71 +99,80 @@
                     </div>
                     <h3 class="text-xl font-bold mb-1">무선 리모컨 모드</h3>
                     <span class="text-xs text-purple-400 font-semibold mb-2">스마트폰 추천</span>
-                    <p class="text-xs text-slate-400">곡을 검색하고 즉시 시작, 예약, 취소, 애창곡을 관리합니다.</p>
+                    <p class="text-xs text-slate-400">곡을 검색하고 즉시 시작, 예약, 취소, 애창곡을 원격 제어합니다.</p>
                 </button>
             </div>
         </section>
 
         <!-- ========================================== -->
-        <!-- MODE 1: SCREEN DISPLAY (Tablet)            -->
+        <!-- MODE 1: SCREEN MONITOR DISPLAY (Tablet)    -->
         <!-- ========================================== -->
         <section id="screenView" class="hidden flex-1 flex flex-col">
-            <!-- Screen Top PIN Bar -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 flex flex-wrap justify-between items-center gap-2">
+            <!-- Screen Top Information Bar -->
+            <div id="screenTopBar" class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 flex flex-wrap justify-between items-center gap-2">
                 <div class="flex items-center space-x-3">
                     <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">접속 PIN 번호:</span>
                     <span id="screenPinDisplay" class="text-2xl font-black text-pink-400 tracking-widest bg-pink-950/40 px-3 py-0.5 rounded-lg border border-pink-500/30">----</span>
                 </div>
-                <div class="text-xs text-slate-400 flex items-center space-x-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span id="screenRemoteCount">스마트폰 연결 대기 중</span>
+                <div class="flex items-center space-x-3">
+                    <button onclick="toggleFullscreenPlayer()" class="bg-purple-600 hover:bg-purple-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center shadow-lg transition">
+                        <i class="fa-solid fa-expand mr-1.5"></i>전체 화면 모드
+                    </button>
+                    <div class="text-xs text-slate-400 flex items-center space-x-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="screenRemoteCount">리모컨 대기 중</span>
+                    </div>
                 </div>
             </div>
 
-            <!-- YouTube Video Player Frame -->
-            <div class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border-2 border-slate-800 playing-glow mb-4">
+            <!-- YouTube Video Player Wrapper -->
+            <div id="screenPlayerWrapper" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border-2 border-slate-800 playing-glow mb-4">
                 
-                <!-- Autoplay Unlock Overlay -->
+                <!-- Autoplay Audio Unlock Overlay -->
                 <div id="unlockOverlay" class="absolute inset-0 z-30 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
                     <div class="w-20 h-20 rounded-full bg-pink-500 text-white flex items-center justify-center text-3xl mb-4 shadow-lg shadow-pink-500/50 animate-bounce">
                         <i class="fa-solid fa-play ml-1"></i>
                     </div>
                     <h2 class="text-2xl font-black mb-2 text-white">화면을 한 번 터치해주세요!</h2>
                     <p class="text-sm text-slate-300 max-w-md mb-6 leading-relaxed">
-                        태블릿의 블루투스 스피커 사운드 및 리모컨 원격 자동재생을 활성화합니다.
+                        블루투스 스피커 사운드와 원격 자동재생을 활성화합니다.
                     </p>
-                    <button onclick="unlockAutoplay()" class="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold px-8 py-3.5 rounded-xl shadow-lg transition transform active:scale-95 text-base">
-                        🎵 사운드 및 모니터 활성화하기
+                    <button onclick="unlockAutoplay(true)" class="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold px-8 py-3.5 rounded-xl shadow-lg transition transform active:scale-95 text-base">
+                        🎵 사운드 활성화 & 전체화면 시작
                     </button>
                 </div>
 
-                <!-- Idle Standby Message -->
+                <!-- Floating Mini HUD (Visible during Fullscreen) -->
+                <div id="screenMiniHud" class="absolute top-3 left-3 z-20 bg-slate-950/80 backdrop-blur border border-slate-800 px-3 py-1.5 rounded-lg text-xs flex items-center space-x-2 text-slate-300 pointer-events-none opacity-60 hover:opacity-100 transition">
+                    <span class="font-bold text-pink-400">PIN: <span id="hudPin">----</span></span>
+                    <span>|</span>
+                    <span id="hudNowPlaying" class="truncate max-w-[200px]">대기 중</span>
+                </div>
+
+                <!-- Idle Screen Message -->
                 <div id="idleScreenMessage" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-slate-900 to-slate-950 z-10">
                     <i class="fa-solid fa-music text-5xl text-pink-500/40 mb-3 animate-pulse"></i>
                     <h2 class="text-2xl font-bold mb-1">우리집 노래방 준비 완료</h2>
-                    <p class="text-slate-400 text-sm max-w-sm">스마트폰 리모컨에서 PIN <span id="idlePinSpan" class="text-pink-400 font-bold">----</span> 입력 후 노래를 시작하세요!</p>
+                    <p class="text-slate-400 text-sm max-w-sm">스마트폰 리모컨에서 PIN <span id="idlePinSpan" class="text-pink-400 font-bold">----</span> 입력 후 노래를 선택하세요!</p>
                 </div>
 
-                <!-- Video Blocked / Error Toast Banner -->
+                <!-- Error Toast Banner -->
                 <div id="screenErrorBanner" class="hidden absolute top-4 left-4 right-4 z-20 bg-red-950/90 border border-red-500 text-white p-3 rounded-xl text-xs sm:text-sm flex items-center justify-between shadow-2xl backdrop-blur">
                     <div class="flex items-center space-x-2">
                         <i class="fa-solid fa-triangle-exclamation text-yellow-400 text-base"></i>
-                        <span id="screenErrorText">이 영상은 재생이 제한되어 다음 곡으로 넘어갑니다.</span>
+                        <span id="screenErrorText">이 영상은 외부 재생이 제한되어 다음 곡으로 넘어갑니다.</span>
                     </div>
-                    <div class="flex items-center space-x-2">
-                        <button id="screenOpenYtBtn" onclick="openCurrentInYoutubeApp()" class="bg-red-600 hover:bg-red-500 px-2.5 py-1 rounded text-xs font-bold transition">유튜브 앱으로 열기</button>
-                        <button onclick="playNextScreenSong()" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded text-xs font-bold">다음곡 넘기기</button>
-                    </div>
+                    <button onclick="playNextScreenSong()" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded text-xs font-bold">다음곡</button>
                 </div>
 
-                <!-- Actual YouTube IFrame Target -->
+                <!-- Actual YouTube IFrame -->
                 <div id="ytPlayerContainer" class="w-full h-full">
                     <div id="player"></div>
                 </div>
             </div>
 
-            <!-- Queue Status on Tablet -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-1">
+            <!-- Queue Status List -->
+            <div id="screenQueueSection" class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-1">
                 <div class="flex justify-between items-center mb-3">
                     <h3 class="font-bold text-sm text-slate-300 flex items-center">
                         <i class="fa-solid fa-list-ol mr-2 text-purple-400"></i>예약 목록 (<span id="screenQueueCount">0</span>)
@@ -182,7 +204,7 @@
                 </div>
             </div>
 
-            <!-- Controller Playback Bar -->
+            <!-- Controller Bar -->
             <div id="remotePlaybackBar" class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
                 <div class="truncate mr-2">
                     <div class="text-[10px] text-pink-400 font-semibold uppercase">현재 재생중</div>
@@ -198,7 +220,7 @@
                 </div>
             </div>
 
-            <!-- Search Section -->
+            <!-- Search Area -->
             <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
                 <div class="flex space-x-2 mb-2">
                     <div class="relative flex-1">
@@ -210,7 +232,7 @@
                     </button>
                 </div>
 
-                <!-- Instant Search Filter Pills (KY & MR First for 100% embed success) -->
+                <!-- Filters -->
                 <div class="flex space-x-1.5 overflow-x-auto hide-scrollbar pb-1 text-xs">
                     <button onclick="setSearchFilter('KY 금영 노래방')" class="filter-btn bg-pink-600 text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700 active">KY 금영 (추천)</button>
                     <button onclick="setSearchFilter('노래방 MR 가사')" class="filter-btn bg-slate-800 text-slate-300 hover:bg-pink-600 hover:text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700">고음질 MR</button>
@@ -220,7 +242,7 @@
                 </div>
             </div>
 
-            <!-- Tab Buttons -->
+            <!-- Tabs -->
             <div class="flex border-b border-slate-800 text-xs font-bold">
                 <button onclick="switchRemoteTab('search')" id="tabBtnSearch" class="flex-1 py-2.5 border-b-2 border-pink-500 text-pink-400 flex justify-center items-center">
                     <i class="fa-solid fa-magnifying-glass mr-1.5"></i>검색 결과
@@ -233,11 +255,11 @@
                 </button>
             </div>
 
-            <!-- Tab 1: Search Results -->
+            <!-- Tab 1: Search -->
             <div id="tabContentSearch" class="flex-1 overflow-y-auto space-y-2 max-h-[50vh] hide-scrollbar">
                 <div id="searchLoading" class="hidden text-center py-8 text-slate-400 text-xs">
                     <i class="fa-solid fa-circle-notch fa-spin text-xl text-pink-500 mb-2"></i>
-                    <div>유튜브 노래방 음원을 검색 중입니다...</div>
+                    <div>노래방 음원을 검색 중입니다...</div>
                 </div>
                 <div id="searchResultsList" class="space-y-2">
                     <div class="text-center py-10 text-slate-500 text-xs">
@@ -246,7 +268,7 @@
                 </div>
             </div>
 
-            <!-- Tab 2: Queue Management -->
+            <!-- Tab 2: Queue -->
             <div id="tabContentQueue" class="hidden flex-1 overflow-y-auto space-y-2 max-h-[50vh] hide-scrollbar">
                 <div id="remoteQueueList" class="space-y-2">
                     <div class="text-center py-10 text-slate-500 text-xs">예약된 곡이 없습니다.</div>
@@ -264,10 +286,10 @@
 
     </main>
 
-    <!-- YouTube IFrame API Script -->
+    <!-- YouTube IFrame API -->
     <script src="https://www.youtube.com/iframe_api"></script>
 
-    <!-- Core Script -->
+    <!-- App Logic -->
     <script>
         const YOUTUBE_API_KEY = "AIzaSyALq1B_EC3qDgpL6bCWRqCS3JGNO3GDD54";
         const MQTT_BROKER = "broker.emqx.io";
@@ -276,7 +298,7 @@
         let appMode = null;
         let currentPin = null;
         let mqttClient = null;
-        let currentFilter = "KY 금영 노래방"; // Default to KY for zero embed errors
+        let currentFilter = "KY 금영 노래방";
 
         let songCache = {};
         let queue = [];
@@ -292,13 +314,13 @@
         });
 
         function toggleModeSelection() {
-            if (confirm("모드를 전환하시겠습니까? 현재 연결 및 재생이 초기화됩니다.")) {
+            if (confirm("모드를 전환하시겠습니까? 현재 연결이 초기화됩니다.")) {
                 location.reload();
             }
         }
 
         // ==========================================
-        // SCREEN MONITOR CONTROLLER
+        // SCREEN MONITOR CONTROLLER & FULLSCREEN
         // ==========================================
         function setupScreenMode() {
             appMode = 'screen';
@@ -308,18 +330,39 @@
             currentPin = Math.floor(1000 + Math.random() * 9000).toString();
             document.getElementById('screenPinDisplay').innerText = currentPin;
             document.getElementById('idlePinSpan').innerText = currentPin;
+            document.getElementById('hudPin').innerText = currentPin;
 
             updateConnectionBadge('온라인 (방 ' + currentPin + ')', 'emerald');
             initMQTT(currentPin, onScreenMqttMessage);
         }
 
-        function unlockAutoplay() {
+        function unlockAutoplay(requestFull = false) {
             isAudioUnlocked = true;
             document.getElementById('unlockOverlay').classList.add('hidden');
             if (ytPlayer && typeof ytPlayer.unMute === 'function') {
                 try {
                     ytPlayer.unMute();
                 } catch(e) {}
+            }
+            if (requestFull) {
+                toggleFullscreenPlayer();
+            }
+        }
+
+        function toggleFullscreenPlayer() {
+            const elem = document.getElementById('screenPlayerWrapper');
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (elem.requestFullscreen) {
+                    elem.requestFullscreen();
+                } else if (elem.webkitRequestFullscreen) {
+                    elem.webkitRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
             }
         }
 
@@ -359,10 +402,10 @@
 
         function onPlayerError(event) {
             console.warn("YouTube Player Embed Restriction Error:", event.data);
-            showScreenError("유튜브 정책상 외부 재생이 차단된 영상입니다. 잠시 후 다음 곡을 재생합니다.");
+            showScreenError("유튜브 정책상 외부 재생이 차단된 영상입니다. 다음 곡으로 넘어갑니다.");
             setTimeout(() => {
                 playNextScreenSong();
-            }, 3500);
+            }, 3000);
         }
 
         function showScreenError(msg) {
@@ -374,19 +417,14 @@
             document.getElementById('screenErrorBanner').classList.add('hidden');
         }
 
-        function openCurrentInYoutubeApp() {
-            if (nowPlaying && nowPlaying.videoId) {
-                window.open(`https://www.youtube.com/watch?v=${nowPlaying.videoId}`, '_blank');
-            }
-        }
-
         function startScreenSong(song) {
             nowPlaying = song;
             document.getElementById('idleScreenMessage').classList.add('hidden');
             document.getElementById('nowPlayingText').innerText = "재생중: " + song.title;
+            document.getElementById('hudNowPlaying').innerText = song.title;
 
             if (!isAudioUnlocked) {
-                unlockAutoplay();
+                unlockAutoplay(false);
             }
 
             if (isPlayerReady && ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
@@ -409,6 +447,7 @@
                 nowPlaying = null;
                 document.getElementById('idleScreenMessage').classList.remove('hidden');
                 document.getElementById('nowPlayingText').innerText = "현재 대기 중";
+                document.getElementById('hudNowPlaying').innerText = "대기 중";
                 if (isPlayerReady && ytPlayer && typeof ytPlayer.stopVideo === 'function') {
                     ytPlayer.stopVideo();
                 }
@@ -649,7 +688,7 @@
         }
 
         // ==========================================
-        // FAVORITES MANAGEMENT
+        // FAVORITES
         // ==========================================
         function toggleFavorite(videoId) {
             const song = songCache[videoId];
@@ -748,7 +787,7 @@
                 onSuccess: function () {
                     if (appMode === 'screen') {
                         mqttClient.subscribe(`karaoke/${pin}/cmd`);
-                        document.getElementById('screenRemoteCount').innerText = "스마트폰 리모컨 연결 대기 중";
+                        document.getElementById('screenRemoteCount').innerText = "스마트폰 연결 대기 중";
                     } else if (appMode === 'remote') {
                         mqttClient.subscribe(`karaoke/${pin}/state`);
                     }
