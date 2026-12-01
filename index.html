@@ -37,7 +37,6 @@
         .playing-glow {
             animation: activePulse 2s infinite;
         }
-        /* Fullscreen Video Frame */
         :fullscreen #screenPlayerWrapper {
             width: 100vw;
             height: 100vh;
@@ -54,7 +53,7 @@
 </head>
 <body class="min-h-screen flex flex-col font-sans select-none">
 
-    <!-- Top Navigation Bar -->
+    <!-- Top Bar -->
     <header id="mainHeader" class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-50 px-4 py-3 flex justify-between items-center transition-all duration-300">
         <div class="flex items-center space-x-2">
             <i class="fa-solid fa-microphone-lines text-pink-500 text-xl"></i>
@@ -71,11 +70,11 @@
         </div>
     </header>
 
-    <!-- Main Workspace -->
+    <!-- Main View Area -->
     <main class="flex-1 flex flex-col max-w-5xl w-full mx-auto p-3 sm:p-4">
 
         <!-- ========================================== -->
-        <!-- MODE 0: INITIAL SELECTION                  -->
+        <!-- MODE 0: SELECTION                          -->
         <!-- ========================================== -->
         <section id="modeSelectionView" class="flex-1 flex flex-col justify-center items-center py-8">
             <div class="text-center mb-8">
@@ -105,18 +104,17 @@
         </section>
 
         <!-- ========================================== -->
-        <!-- MODE 1: SCREEN MONITOR DISPLAY (Tablet)    -->
+        <!-- MODE 1: SCREEN DISPLAY (Tablet)            -->
         <!-- ========================================== -->
         <section id="screenView" class="hidden flex-1 flex flex-col">
-            <!-- Screen Top Information Bar -->
             <div id="screenTopBar" class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-3 flex flex-wrap justify-between items-center gap-2">
                 <div class="flex items-center space-x-3">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">접속 PIN 번호:</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">접속 PIN:</span>
                     <span id="screenPinDisplay" class="text-2xl font-black text-pink-400 tracking-widest bg-pink-950/40 px-3 py-0.5 rounded-lg border border-pink-500/30">----</span>
                 </div>
                 <div class="flex items-center space-x-3">
-                    <button onclick="toggleFullscreenPlayer()" class="bg-purple-600 hover:bg-purple-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center shadow-lg transition">
-                        <i class="fa-solid fa-expand mr-1.5"></i>전체 화면 모드
+                    <button onclick="toggleFullscreenPlayer()" class="bg-purple-600 hover:bg-purple-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center shadow transition">
+                        <i class="fa-solid fa-expand mr-1.5"></i>전체 화면
                     </button>
                     <div class="text-xs text-slate-400 flex items-center space-x-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -125,10 +123,10 @@
                 </div>
             </div>
 
-            <!-- YouTube Video Player Wrapper -->
+            <!-- Video Player Frame -->
             <div id="screenPlayerWrapper" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border-2 border-slate-800 playing-glow mb-4">
                 
-                <!-- Autoplay Audio Unlock Overlay -->
+                <!-- Autoplay Unlock Overlay -->
                 <div id="unlockOverlay" class="absolute inset-0 z-30 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
                     <div class="w-20 h-20 rounded-full bg-pink-500 text-white flex items-center justify-center text-3xl mb-4 shadow-lg shadow-pink-500/50 animate-bounce">
                         <i class="fa-solid fa-play ml-1"></i>
@@ -142,7 +140,7 @@
                     </button>
                 </div>
 
-                <!-- Floating Mini HUD (Visible during Fullscreen) -->
+                <!-- Floating Mini HUD -->
                 <div id="screenMiniHud" class="absolute top-3 left-3 z-20 bg-slate-950/80 backdrop-blur border border-slate-800 px-3 py-1.5 rounded-lg text-xs flex items-center space-x-2 text-slate-300 pointer-events-none opacity-60 hover:opacity-100 transition">
                     <span class="font-bold text-pink-400">PIN: <span id="hudPin">----</span></span>
                     <span>|</span>
@@ -156,22 +154,21 @@
                     <p class="text-slate-400 text-sm max-w-sm">스마트폰 리모컨에서 PIN <span id="idlePinSpan" class="text-pink-400 font-bold">----</span> 입력 후 노래를 선택하세요!</p>
                 </div>
 
-                <!-- Error Toast Banner -->
-                <div id="screenErrorBanner" class="hidden absolute top-4 left-4 right-4 z-20 bg-red-950/90 border border-red-500 text-white p-3 rounded-xl text-xs sm:text-sm flex items-center justify-between shadow-2xl backdrop-blur">
+                <!-- Fallback / Error Toast Banner -->
+                <div id="screenErrorBanner" class="hidden absolute top-4 left-4 right-4 z-20 bg-purple-950/90 border border-purple-500 text-white p-3 rounded-xl text-xs sm:text-sm flex items-center justify-between shadow-2xl backdrop-blur animate-pulse">
                     <div class="flex items-center space-x-2">
-                        <i class="fa-solid fa-triangle-exclamation text-yellow-400 text-base"></i>
-                        <span id="screenErrorText">이 영상은 외부 재생이 제한되어 다음 곡으로 넘어갑니다.</span>
+                        <i class="fa-solid fa-wand-magic-sparkles text-pink-400 text-base"></i>
+                        <span id="screenErrorText">재생 차단 음원을 감지하여 대체 반주로 자동 전환합니다...</span>
                     </div>
-                    <button onclick="playNextScreenSong()" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded text-xs font-bold">다음곡</button>
                 </div>
 
-                <!-- Actual YouTube IFrame -->
+                <!-- YouTube IFrame -->
                 <div id="ytPlayerContainer" class="w-full h-full">
                     <div id="player"></div>
                 </div>
             </div>
 
-            <!-- Queue Status List -->
+            <!-- Queue Status -->
             <div id="screenQueueSection" class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-1">
                 <div class="flex justify-between items-center mb-3">
                     <h3 class="font-bold text-sm text-slate-300 flex items-center">
@@ -204,7 +201,7 @@
                 </div>
             </div>
 
-            <!-- Controller Bar -->
+            <!-- Controller Playback Bar -->
             <div id="remotePlaybackBar" class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
                 <div class="truncate mr-2">
                     <div class="text-[10px] text-pink-400 font-semibold uppercase">현재 재생중</div>
@@ -232,7 +229,7 @@
                     </button>
                 </div>
 
-                <!-- Filters -->
+                <!-- Instant Search Filters -->
                 <div class="flex space-x-1.5 overflow-x-auto hide-scrollbar pb-1 text-xs">
                     <button onclick="setSearchFilter('KY 금영 노래방')" class="filter-btn bg-pink-600 text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700 active">KY 금영 (추천)</button>
                     <button onclick="setSearchFilter('노래방 MR 가사')" class="filter-btn bg-slate-800 text-slate-300 hover:bg-pink-600 hover:text-white px-3 py-1 rounded-full whitespace-nowrap transition border border-slate-700">고음질 MR</button>
@@ -255,7 +252,7 @@
                 </button>
             </div>
 
-            <!-- Tab 1: Search -->
+            <!-- Tab Contents -->
             <div id="tabContentSearch" class="flex-1 overflow-y-auto space-y-2 max-h-[50vh] hide-scrollbar">
                 <div id="searchLoading" class="hidden text-center py-8 text-slate-400 text-xs">
                     <i class="fa-solid fa-circle-notch fa-spin text-xl text-pink-500 mb-2"></i>
@@ -268,14 +265,12 @@
                 </div>
             </div>
 
-            <!-- Tab 2: Queue -->
             <div id="tabContentQueue" class="hidden flex-1 overflow-y-auto space-y-2 max-h-[50vh] hide-scrollbar">
                 <div id="remoteQueueList" class="space-y-2">
                     <div class="text-center py-10 text-slate-500 text-xs">예약된 곡이 없습니다.</div>
                 </div>
             </div>
 
-            <!-- Tab 3: Favorites -->
             <div id="tabContentFavorites" class="hidden flex-1 overflow-y-auto space-y-2 max-h-[50vh] hide-scrollbar">
                 <div id="remoteFavoritesList" class="space-y-2">
                     <div class="text-center py-10 text-slate-500 text-xs">애창곡에 등록된 곡이 없습니다.</div>
@@ -289,7 +284,7 @@
     <!-- YouTube IFrame API -->
     <script src="https://www.youtube.com/iframe_api"></script>
 
-    <!-- App Logic -->
+    <!-- Core App Logic -->
     <script>
         const YOUTUBE_API_KEY = "AIzaSyALq1B_EC3qDgpL6bCWRqCS3JGNO3GDD54";
         const MQTT_BROKER = "broker.emqx.io";
@@ -308,6 +303,7 @@
         let ytPlayer = null;
         let isPlayerReady = false;
         let isAudioUnlocked = false;
+        let isTryingFallback = false; // Prevent recursive loop on error
 
         window.addEventListener('DOMContentLoaded', () => {
             renderFavorites();
@@ -320,7 +316,7 @@
         }
 
         // ==========================================
-        // SCREEN MONITOR CONTROLLER & FULLSCREEN
+        // SCREEN MONITOR CONTROLLER & AUTO-FALLBACK
         // ==========================================
         function setupScreenMode() {
             appMode = 'screen';
@@ -395,17 +391,71 @@
             if (event.data === YT.PlayerState.ENDED) {
                 playNextScreenSong();
             } else if (event.data === YT.PlayerState.PLAYING) {
+                isTryingFallback = false;
                 hideScreenError();
                 document.getElementById('idleScreenMessage').classList.add('hidden');
             }
         }
 
-        function onPlayerError(event) {
-            console.warn("YouTube Player Embed Restriction Error:", event.data);
-            showScreenError("유튜브 정책상 외부 재생이 차단된 영상입니다. 다음 곡으로 넘어갑니다.");
-            setTimeout(() => {
-                playNextScreenSong();
-            }, 3000);
+        // ==========================================
+        // SMART AUTO-FALLBACK SYSTEM
+        // ==========================================
+        async function onPlayerError(event) {
+            console.warn("YouTube Player Error (Code " + event.data + ") - Attempting Auto-Fallback...");
+
+            if (!nowPlaying || isTryingFallback) {
+                showScreenError("재생할 수 없는 곡입니다. 다음 곡으로 넘어갑니다.");
+                setTimeout(() => playNextScreenSong(), 2500);
+                return;
+            }
+
+            isTryingFallback = true;
+            showScreenError(`'${nowPlaying.title}'의 대체 반주를 자동으로 찾는 중입니다... 🪄`);
+
+            // Clean title for fallback search (remove TJ, KY, channel tags, brackets)
+            let cleanTitle = nowPlaying.title
+                .replace(/\[.*?\]|\(.*?\)/g, '')
+                .replace(/TJ|KY|금영|태진|노래방|MR|반주|Official/gi, '')
+                .trim();
+
+            const fallbackQuery = `${cleanTitle} 노래방 MR 가사`;
+            const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=5&q=${encodeURIComponent(fallbackQuery)}&type=video&videoEmbeddable=true&key=${YOUTUBE_API_KEY}`;
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (data.items && data.items.length > 0) {
+                    // Pick the first alternative that is not the same video ID
+                    const altItem = data.items.find(item => item.id.videoId !== nowPlaying.videoId) || data.items[0];
+                    const altVideoId = altItem.id.videoId;
+                    const altTitle = altItem.snippet.title.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+
+                    console.log("Playing alternative fallback:", altTitle);
+                    showScreenError(`대체 반주(${altItem.snippet.channelTitle})로 전환되었습니다!`);
+
+                    nowPlaying.videoId = altVideoId;
+                    nowPlaying.title = altTitle;
+                    document.getElementById('nowPlayingText').innerText = "재생중: " + altTitle;
+                    document.getElementById('hudNowPlaying').innerText = altTitle;
+
+                    if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+                        ytPlayer.loadVideoById({
+                            videoId: altVideoId,
+                            suggestedQuality: 'hd720'
+                        });
+                        ytPlayer.playVideo();
+                    }
+                    broadcastScreenState();
+                    return;
+                }
+            } catch (err) {
+                console.error("Fallback Search Failed:", err);
+            }
+
+            // If even fallback fails, skip to next song
+            showScreenError("대체 반주를 찾지 못했습니다. 다음 곡으로 넘어갑니다.");
+            setTimeout(() => playNextScreenSong(), 2500);
         }
 
         function showScreenError(msg) {
@@ -418,6 +468,7 @@
         }
 
         function startScreenSong(song) {
+            isTryingFallback = false;
             nowPlaying = song;
             document.getElementById('idleScreenMessage').classList.add('hidden');
             document.getElementById('nowPlayingText').innerText = "재생중: " + song.title;
