@@ -302,7 +302,7 @@
         let isAudioUnlocked = false;
         let isTryingFallback = false;
 
-        // Remote Handshake State
+        // Handshake Timer
         let handshakeTimer = null;
         let isHandshakeVerified = false;
 
@@ -330,7 +330,12 @@
             document.getElementById('hudPin').innerText = currentPin;
 
             updateConnectionBadge('온라인 (방 ' + currentPin + ')', 'emerald');
-            initMQTT(currentPin, onScreenMqttMessage);
+            
+            // Connect MQTT & Broadcast initial online presence
+            initMQTT(currentPin, onScreenMqttMessage, () => {
+                broadcastScreenState();
+            });
+            
             loadYouTubeAPI();
         }
 
@@ -549,20 +554,10 @@
         function onScreenMqttMessage(payload) {
             if (!payload || !payload.action) return;
 
-            // Handshake Ping Check from Remote
-            if (payload.action === 'ping_check') {
-                const ack = new Paho.MQTT.Message(JSON.stringify({
-                    action: 'pong_ack',
-                    pin: currentPin,
-                    nowPlaying: nowPlaying,
-                    queue: queue
-                }));
-                ack.destinationName = `karaoke/${currentPin}/ack`;
-                mqttClient.send(ack);
-
-                // Update screen connection UI
+            if (payload.action === 'ping' || payload.action === 'request_state') {
                 document.getElementById('screenRemoteCount').innerText = "스마트폰 리모컨 연결됨 🟢";
                 document.getElementById('screenRemoteDot').className = "w-2 h-2 rounded-full bg-emerald-400";
+                broadcastScreenState();
                 return;
             }
 
@@ -585,25 +580,25 @@
                 queue.splice(payload.index, 1);
                 renderScreenQueue();
                 broadcastScreenState();
-            } else if (payload.action === 'request_state') {
-                broadcastScreenState();
             }
         }
 
         function broadcastScreenState() {
             if (!mqttClient || !currentPin) return;
             const state = {
+                isScreenOnline: true,
+                pin: currentPin,
                 nowPlaying: nowPlaying,
                 queue: queue
             };
             const message = new Paho.MQTT.Message(JSON.stringify(state));
             message.destinationName = `karaoke/${currentPin}/state`;
-            message.retained = true;
+            message.retained = true; // Retain message so new Remotes get it instantly!
             mqttClient.send(message);
         }
 
         // ==========================================
-        // REMOTE CONTROLLER & HANDSHAKE VERIFICATION
+        // REMOTE CONTROLLER & ROBUST HANDSHAKE
         // ==========================================
         function setupRemoteMode() {
             appMode = 'remote';
@@ -622,23 +617,18 @@
                 return;
             }
 
-            // Disable button and show verifying status
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>PIN 확인 중...';
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>태블릿 찾는 중...';
             isHandshakeVerified = false;
             currentPin = pin;
 
-            // Connect MQTT
             initMQTT(pin, onRemoteMqttMessage, () => {
-                // Subscribe to ACK topic
-                mqttClient.subscribe(`karaoke/${pin}/ack`);
-
-                // Send Ping handshake to screen
-                const pingMsg = new Paho.MQTT.Message(JSON.stringify({ action: 'ping_check' }));
+                // Send Ping signal to screen
+                const pingMsg = new Paho.MQTT.Message(JSON.stringify({ action: 'ping' }));
                 pingMsg.destinationName = `karaoke/${pin}/cmd`;
                 mqttClient.send(pingMsg);
 
-                // Start 3.5s Handshake Timeout
+                // Start 3.0s Handshake Timeout
                 clearTimeout(handshakeTimer);
                 handshakeTimer = setTimeout(() => {
                     if (!isHandshakeVerified) {
@@ -653,13 +643,13 @@
 
                         alert(`❌ PIN [${pin}] 번호와 일치하는 태블릿 모니터를 찾을 수 없습니다.\n\n태블릿이 '모니터 화면 모드'로 켜져 있는지 확인하고 PIN 번호를 다시 입력해 주세요.`);
                     }
-                }, 3500);
+                }, 3000);
             });
         }
 
         function onRemoteMqttMessage(payload) {
-            // Handshake Verified Success!
-            if (payload.action === 'pong_ack') {
+            // Check if this payload is from the valid Screen Monitor
+            if (payload && payload.isScreenOnline && payload.pin === currentPin) {
                 if (!isHandshakeVerified) {
                     isHandshakeVerified = true;
                     clearTimeout(handshakeTimer);
@@ -671,18 +661,7 @@
                     document.getElementById('remoteConnectBox').classList.add('hidden');
                     updateConnectionBadge('태블릿 연결됨 (방 ' + currentPin + ')', 'emerald');
                     showToast(`태블릿(방 ${currentPin})과 정상 연결되었습니다! 🎉`);
-
-                    if (payload.nowPlaying !== undefined) {
-                        nowPlaying = payload.nowPlaying;
-                        document.getElementById('remoteNowPlayingTitle').innerText = nowPlaying ? nowPlaying.title : "재생 중인 곡 없음";
-                    }
-                    if (payload.queue !== undefined) {
-                        queue = payload.queue;
-                        document.getElementById('remoteQueueCountBadge').innerText = queue.length;
-                        renderRemoteQueue();
-                    }
                 }
-                return;
             }
 
             if (payload.nowPlaying !== undefined) {
