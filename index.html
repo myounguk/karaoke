@@ -11,69 +11,83 @@
     <!-- MQTT Paho Client -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
     <style>
-        body { background-color: #0f172a; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        body { background-color: #090d16; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .glass-panel { background: rgba(30, 41, 59, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
-        .active-tab { border-bottom: 3px solid #38bdf8; color: #38bdf8; font-weight: bold; }
+        .tab-active { border-bottom: 2px solid #38bdf8; color: #38bdf8; font-weight: bold; }
     </style>
 </head>
 <body class="h-screen w-screen overflow-hidden flex flex-col justify-between">
 
-    <!-- 1. 메인 선택 화면 -->
-    <div id="homeView" class="h-full flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
-        <div class="mb-8">
-            <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 mb-4 shadow-lg shadow-sky-500/30">
-                <i class="fa-solid fa-microphone-lines text-3xl text-white"></i>
+    <!-- 1. 메인 홈 화면 (이전 오리지널 2-Card 디자인) -->
+    <div id="homeView" class="h-full flex flex-col items-center justify-center p-5 max-w-md mx-auto w-full">
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-600/30 text-indigo-400 border border-indigo-500/30 mb-3 shadow-lg">
+                <i class="fa-solid fa-microphone-lines text-3xl"></i>
             </div>
-            <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-sky-400 to-indigo-300 bg-clip-text text-transparent">우리집 노래방</h1>
-            <p class="text-slate-400 text-sm mt-1">태블릿은 모니터로, 스마트폰은 리모컨으로!</p>
+            <h1 class="text-2xl font-bold tracking-tight text-white">우리집 노래방</h1>
+            <p class="text-slate-400 text-xs mt-1">기기의 역할을 선택해주세요</p>
         </div>
 
         <div class="w-full space-y-4">
-            <button onclick="startMonitor()" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-lg shadow-lg shadow-sky-500/25 transition duration-200 flex items-center justify-center gap-3">
-                <i class="fa-solid fa-tv text-xl"></i>
-                <span>태블릿 모니터 시작하기</span>
-            </button>
-
-            <div class="relative my-6 flex items-center justify-center">
-                <div class="border-t border-slate-700 w-full"></div>
-                <span class="bg-[#0f172a] px-3 text-xs text-slate-500 uppercase font-semibold">또는</span>
+            <!-- 모니터 카드 -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl hover:border-slate-700 transition">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-tv"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white">태블릿 / 모니터</h2>
+                        <p class="text-slate-400 text-xs">화면 표시 및 블루투스 스피커 연결용</p>
+                    </div>
+                </div>
+                <button onclick="startMonitor()" class="w-full py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play text-xs"></i>
+                    <span>모니터 화면 시작하기</span>
+                </button>
             </div>
 
-            <div class="glass-panel p-5 rounded-2xl space-y-3">
-                <label class="block text-left text-sm font-semibold text-slate-300">스마트폰 리모컨 접속 (PIN)</label>
+            <!-- 리모컨 카드 -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl hover:border-slate-700 transition">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white">스마트폰 리모컨</h2>
+                        <p class="text-slate-400 text-xs">곡 검색, 예약, 재생 조작용</p>
+                    </div>
+                </div>
                 <div class="flex gap-2">
-                    <input type="number" id="remotePinInput" placeholder="PIN 4자리" maxlength="4" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-center text-xl tracking-widest font-bold focus:outline-none focus:border-sky-500 text-white placeholder-slate-600">
-                    <button id="btnConnectRemote" onclick="connectRemote()" class="px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition flex items-center justify-center whitespace-nowrap">
-                        <i class="fa-solid fa-link mr-2"></i>접속
+                    <input type="number" id="remotePinInput" placeholder="PIN 4자리" maxlength="4" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-center text-lg tracking-widest font-bold focus:outline-none focus:border-emerald-500 text-white placeholder-slate-600">
+                    <button id="btnConnectRemote" onclick="connectRemote()" class="px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition flex items-center justify-center whitespace-nowrap">
+                        연결
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 2. 태블릿 모니터 화면 -->
+    <!-- 2. 태블릿 모니터 화면 (오리지널 디자인) -->
     <div id="monitorView" class="h-full w-full flex-col hidden bg-black relative">
-        <div id="monitorHeader" class="absolute top-0 left-0 right-0 z-30 p-4 flex justify-between items-center bg-gradient-to-b from-black/90 to-transparent transition-opacity duration-300">
+        <div id="monitorHeader" class="absolute top-0 left-0 right-0 z-30 p-4 flex justify-between items-center bg-gradient-to-b from-black/80 to-transparent">
             <div class="flex items-center gap-3">
-                <span class="bg-red-600 text-white font-bold px-3 py-1 rounded-full text-xs tracking-wider animate-pulse">LIVE</span>
-                <span id="pinDisplay" class="bg-slate-800/90 border border-slate-700 text-sky-400 px-3 py-1 rounded-full text-sm font-extrabold tracking-widest">PIN: ----</span>
-                <span id="monitorStatusBadge" class="text-xs text-slate-400 hidden sm:inline"><i class="fa-solid fa-circle text-emerald-400 text-[8px] mr-1"></i>리모컨 대기 중</span>
+                <span class="bg-red-600 text-white font-bold px-2.5 py-0.5 rounded text-xs tracking-wider">ON AIR</span>
+                <span id="pinDisplay" class="bg-slate-800/90 border border-slate-700 text-yellow-400 px-3 py-1 rounded-lg text-sm font-bold tracking-widest font-mono">PIN: ----</span>
             </div>
             <div class="flex items-center gap-2">
-                <button onclick="toggleFullScreen()" class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 p-2 rounded-xl text-sm"><i class="fa-solid fa-expand"></i></button>
-                <button onclick="location.reload()" class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 p-2 rounded-xl text-sm"><i class="fa-solid fa-xmark"></i></button>
+                <button onclick="toggleFullScreen()" class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 p-2 rounded-lg text-sm"><i class="fa-solid fa-expand"></i></button>
+                <button onclick="location.reload()" class="bg-slate-800/80 hover:bg-slate-700 text-slate-300 p-2 rounded-lg text-sm"><i class="fa-solid fa-xmark"></i></button>
             </div>
         </div>
 
-        <div id="audioUnlockOverlay" class="absolute inset-0 z-40 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
-            <div class="w-16 h-16 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center text-2xl mb-4 animate-bounce">
+        <div id="audioUnlockOverlay" class="absolute inset-0 z-40 bg-slate-950 flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-16 h-16 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center text-2xl mb-4">
                 <i class="fa-solid fa-volume-high"></i>
             </div>
-            <h2 class="text-2xl font-bold mb-2">노래방 사운드 활성화</h2>
-            <p class="text-slate-400 text-sm max-w-sm mb-6">스마트폰에서 곡을 시작할 때 소리가 끊김 없이 바로 재생되도록 아래 버튼을 한 번 눌러주세요.</p>
-            <button onclick="unlockAudioAndStart()" class="py-4 px-8 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-lg shadow-lg shadow-sky-500/30 transition transform active:scale-95">
+            <h2 class="text-xl font-bold mb-2 text-white">오디오 사운드 활성화</h2>
+            <p class="text-slate-400 text-xs max-w-xs mb-6">스마트폰에서 예약/시작 시 소리가 바로 나오도록 아래 버튼을 한 번 눌러주세요.</p>
+            <button onclick="unlockAudioAndStart()" class="py-3 px-6 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-lg transition">
                 🎵 사운드 활성화 & 모니터 시작
             </button>
         </div>
@@ -81,119 +95,113 @@
         <div class="flex-1 w-full h-full relative flex items-center justify-center bg-black">
             <div id="youtubePlayer" class="w-full h-full pointer-events-none"></div>
 
-            <div id="idleScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-950 via-slate-900 to-black text-center p-6">
-                <div class="w-24 h-24 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center mb-6 shadow-2xl">
-                    <i class="fa-solid fa-music text-4xl text-sky-400 animate-pulse"></i>
+            <div id="idleScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950 text-center p-6">
+                <div class="w-20 h-20 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-5">
+                    <i class="fa-solid fa-music text-3xl text-sky-400"></i>
                 </div>
-                <h2 class="text-3xl font-extrabold text-white mb-2">예약된 곡이 없습니다</h2>
-                <p class="text-slate-400 text-base mb-6">스마트폰 리모컨에서 곡을 검색하고 <span class="text-sky-400 font-bold">[시작]</span> 또는 <span class="text-emerald-400 font-bold">[예약]</span>을 눌러주세요.</p>
-                <div class="inline-flex items-center gap-2 bg-slate-800/80 border border-slate-700/80 px-4 py-2 rounded-xl text-slate-300 text-sm">
-                    <i class="fa-solid fa-mobile-screen-button text-sky-400"></i>
+                <h2 class="text-2xl font-bold text-white mb-2">예약된 곡이 없습니다</h2>
+                <p class="text-slate-400 text-xs mb-6">스마트폰 리모컨에서 노래를 검색 후 [예약] 또는 [시작]을 눌러주세요.</p>
+                <div class="inline-flex items-center gap-2 bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl text-slate-300 text-xs">
                     <span>리모컨 연결 PIN:</span>
-                    <strong id="idlePinText" class="text-sky-400 font-mono text-base tracking-wider">----</strong>
+                    <strong id="idlePinText" class="text-yellow-400 font-mono text-base tracking-wider">----</strong>
                 </div>
             </div>
         </div>
 
-        <div id="monitorQueueBar" class="p-3 bg-slate-950/90 border-t border-slate-800/80 flex items-center justify-between text-xs z-30">
+        <div id="monitorQueueBar" class="p-3 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs z-30">
             <div class="flex items-center gap-2 overflow-hidden mr-4">
-                <span class="bg-indigo-600 text-white px-2 py-0.5 rounded font-bold whitespace-nowrap">현재 재생</span>
-                <span id="currentSongTitle" class="text-slate-200 font-semibold truncate">대기 중</span>
+                <span class="bg-indigo-600 text-white px-2 py-0.5 rounded text-[11px] font-bold whitespace-nowrap">현재곡</span>
+                <span id="currentSongTitle" class="text-slate-200 font-medium truncate">대기 중</span>
             </div>
             <div class="flex items-center gap-2 whitespace-nowrap">
                 <span class="text-slate-400">다음 예약:</span>
-                <span id="nextSongTitle" class="text-sky-400 font-medium truncate max-w-[150px] sm:max-w-[200px]">없음</span>
-                <span id="queueCountBadge" class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
+                <span id="nextSongTitle" class="text-sky-400 font-medium truncate max-w-[150px] sm:max-w-[220px]">없음</span>
+                <span id="queueCountBadge" class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded text-[10px]">0</span>
             </div>
         </div>
     </div>
 
-    <!-- 3. 스마트폰 리모컨 화면 -->
+    <!-- 3. 스마트폰 리모컨 화면 (오리지널 디자인) -->
     <div id="remoteView" class="h-full flex flex-col hidden bg-slate-950">
-        <header class="p-4 bg-slate-900/90 border-b border-slate-800 flex justify-between items-center sticky top-0 z-20">
+        <header class="p-3.5 bg-slate-900 border-b border-slate-800 flex justify-between items-center sticky top-0 z-20">
             <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold text-sm">
-                    <i class="fa-solid fa-microphone"></i>
-                </div>
-                <div>
-                    <h2 class="text-sm font-bold text-white leading-tight">노래방 리모컨</h2>
-                    <span id="remotePinBadge" class="text-[11px] text-emerald-400 font-mono">PIN: ---- (연결됨)</span>
-                </div>
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <h2 class="text-sm font-bold text-white">노래방 리모컨</h2>
+                <span id="remotePinBadge" class="text-[11px] text-slate-400 font-mono bg-slate-800 px-1.5 py-0.5 rounded">PIN: ----</span>
             </div>
             <div class="flex gap-1.5">
-                <button onclick="skipSong()" class="px-3 py-1.5 bg-rose-600/90 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-sm">
-                    <i class="fa-solid fa-forward-step"></i> 간주/다음곡
+                <button onclick="skipSong()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                    <i class="fa-solid fa-forward-step text-slate-400"></i> 다음곡
                 </button>
             </div>
         </header>
 
-        <div class="flex border-b border-slate-800 bg-slate-900/50 text-sm">
-            <button onclick="switchTab('search')" id="tabSearch" class="flex-1 py-3 text-center active-tab"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>곡 검색</button>
-            <button onclick="switchTab('queue')" id="tabQueue" class="flex-1 py-3 text-center text-slate-400"><i class="fa-solid fa-list-ol mr-1.5"></i>예약목록 (<span id="tabQueueCount">0</span>)</button>
-            <button onclick="switchTab('fav')" id="tabFav" class="flex-1 py-3 text-center text-slate-400"><i class="fa-solid fa-heart mr-1.5"></i>애창곡</button>
+        <div class="flex border-b border-slate-800 bg-slate-900 text-xs">
+            <button onclick="switchTab('search')" id="tabSearch" class="flex-1 py-3 text-center tab-active">곡 검색</button>
+            <button onclick="switchTab('queue')" id="tabQueue" class="flex-1 py-3 text-center text-slate-400">예약 목록 (<span id="tabQueueCount">0</span>)</button>
+            <button onclick="switchTab('fav')" id="tabFav" class="flex-1 py-3 text-center text-slate-400">애창곡</button>
         </div>
 
-        <main class="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4">
+        <main class="flex-1 overflow-y-auto hide-scrollbar p-3 space-y-3">
             <!-- 검색 탭 -->
-            <div id="sectionSearch" class="space-y-4">
+            <div id="sectionSearch" class="space-y-3">
                 <div class="space-y-2">
                     <div class="relative">
-                        <input type="text" id="searchInput" onkeypress="if(event.key==='Enter') searchSongs()" placeholder="가수명 또는 노래 제목..." class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-10 pr-10 py-3 text-sm focus:outline-none focus:border-sky-500 text-white placeholder-slate-500">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-500 text-sm"></i>
-                        <button onclick="clearSearch()" class="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300"><i class="fa-solid fa-circle-xmark"></i></button>
+                        <input type="text" id="searchInput" onkeypress="if(event.key==='Enter') searchSongs()" placeholder="가수명 또는 노래 제목..." class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-9 py-2.5 text-xs focus:outline-none focus:border-sky-500 text-white placeholder-slate-500">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-500 text-xs"></i>
+                        <button onclick="clearSearch()" class="absolute right-3 top-2.5 text-slate-500 hover:text-slate-300"><i class="fa-solid fa-circle-xmark"></i></button>
                     </div>
 
-                    <div class="flex gap-1.5 overflow-x-auto hide-scrollbar py-1">
-                        <button onclick="setFilter('전체')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-sky-500 text-white whitespace-nowrap">전체</button>
-                        <button onclick="setFilter('금영')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 whitespace-nowrap">KY 금영</button>
-                        <button onclick="setFilter('TJ')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 whitespace-nowrap">TJ 노래방</button>
-                        <button onclick="setFilter('MR')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 whitespace-nowrap">MR/반주</button>
-                        <button onclick="setFilter('여키')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 whitespace-nowrap">여자키</button>
-                        <button onclick="setFilter('남키')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 whitespace-nowrap">남자키</button>
+                    <div class="flex gap-1 overflow-x-auto hide-scrollbar py-0.5">
+                        <button onclick="setFilter('전체')" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-600 text-white whitespace-nowrap">전체</button>
+                        <button onclick="setFilter('금영')" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-400 whitespace-nowrap">KY 금영</button>
+                        <button onclick="setFilter('TJ')" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-400 whitespace-nowrap">TJ 노래방</button>
+                        <button onclick="setFilter('MR')" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-400 whitespace-nowrap">MR/반주</button>
+                        <button onclick="setFilter('여키')" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-400 whitespace-nowrap">여자키</button>
+                        <button onclick="setFilter('남키')" class="filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-400 whitespace-nowrap">남자키</button>
                     </div>
                 </div>
 
-                <div id="searchResults" class="space-y-2.5">
+                <div id="searchResults" class="space-y-2">
                     <div class="text-center py-12 text-slate-500 text-xs">
-                        <i class="fa-solid fa-music text-2xl mb-2 block"></i>
-                        원하시는 노래를 검색해보세요!
+                        부르고 싶은 노래를 검색해보세요!
                     </div>
                 </div>
             </div>
 
             <!-- 예약목록 탭 -->
-            <div id="sectionQueue" class="space-y-3 hidden">
-                <div class="glass-panel p-3 rounded-xl flex items-center justify-between border-l-4 border-l-sky-500">
+            <div id="sectionQueue" class="space-y-2 hidden">
+                <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center justify-between">
                     <div class="overflow-hidden mr-2">
-                        <span class="text-[10px] text-sky-400 font-bold uppercase tracking-wider block">현재 재생 중</span>
-                        <div id="remoteNowPlaying" class="text-sm font-bold text-white truncate">재생 중인 곡 없음</div>
+                        <span class="text-[10px] text-sky-400 font-bold block">현재 재생 중</span>
+                        <div id="remoteNowPlaying" class="text-xs font-semibold text-white truncate">재생 중인 곡 없음</div>
                     </div>
-                    <button onclick="skipSong()" class="p-2 text-slate-400 hover:text-rose-400 text-sm"><i class="fa-solid fa-forward-step"></i></button>
+                    <button onclick="skipSong()" class="p-1.5 text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-forward-step"></i></button>
                 </div>
 
                 <div class="flex justify-between items-center pt-2">
-                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">대기 목록</h3>
-                    <span id="remoteQueueCountText" class="text-xs text-slate-500">0곡 대기 중</span>
+                    <h3 class="text-xs font-bold text-slate-400">예약 대기</h3>
+                    <span id="remoteQueueCountText" class="text-xs text-slate-500">0곡</span>
                 </div>
-                <div id="queueList" class="space-y-2"></div>
+                <div id="queueList" class="space-y-1.5"></div>
             </div>
 
             <!-- 애창곡 탭 -->
-            <div id="sectionFav" class="space-y-3 hidden">
+            <div id="sectionFav" class="space-y-2 hidden">
                 <div class="flex justify-between items-center">
-                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">내 애창곡 보관함</h3>
+                    <h3 class="text-xs font-bold text-slate-400">내 애창곡</h3>
                     <span id="favCountText" class="text-xs text-slate-500">0곡</span>
                 </div>
-                <div id="favList" class="space-y-2"></div>
+                <div id="favList" class="space-y-1.5"></div>
             </div>
         </main>
     </div>
 
     <!-- 토스트 알림창 -->
-    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-800/95 border border-slate-700 text-white px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-medium transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2 max-w-xs text-center"></div>
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white px-4 py-2 rounded-xl shadow-2xl text-xs font-medium transition-all duration-300 opacity-0 pointer-events-none border border-slate-700 flex items-center gap-2 max-w-xs text-center"></div>
 
     <script>
-        // 전역 상태 관리
+        // 전역 설정
         const YOUTUBE_API_KEY = "AIzaSyALq1B_EC3qDgpL6bCWRqCS3JGNO3GDD54";
         const MQTT_BROKER = "broker.emqx.io";
         const MQTT_PORT = 8084;
@@ -212,7 +220,6 @@
         let songCache = {}; 
         let isHandlingError = false;
 
-        // 뷰 전환 유틸
         function showView(viewId) {
             ['homeView', 'monitorView', 'remoteView'].forEach(id => {
                 document.getElementById(id).classList.add('hidden');
@@ -235,7 +242,7 @@
         }
 
         // ==========================================
-        // 1. 태블릿 모니터 로직
+        // 1. 태블릿 모니터
         // ==========================================
         function startMonitor() {
             isMonitor = true;
@@ -297,13 +304,12 @@
             }
         }
 
-        // 재생 차단(Error 101/150/153) 발생 시 자동 대체 MR 검색 및 재생
         async function onPlayerError(event) {
             if (isHandlingError) return;
             isHandlingError = true;
 
             if (currentSong && [101, 150, 153, 2, 5].includes(event.data)) {
-                showToast(`외부 재생 제한 영상입니다. 대체 MR로 자동 전환합니다.`, 'warning');
+                showToast(`재생 제한 영상입니다. 대체 MR로 자동 전환합니다.`, 'warning');
                 const cleanTitle = currentSong.title.replace(/\[.*?\]|\(.*?\)|TJ|KY|금영|노래방|MR|반주|TJ미디어|TJMedia/gi, '').trim();
                 const fallbackQuery = `${cleanTitle} 노래방 MR`;
 
@@ -325,7 +331,7 @@
                     console.error('대체 영상 검색 실패:', e);
                 }
             }
-            showToast('재생할 수 없는 곡입니다. 다음 곡으로 넘어갑니다.', 'error');
+            showToast('재생할 수 없는 영상입니다. 다음 곡으로 이동합니다.', 'error');
             setTimeout(playNextSong, 1500);
         }
 
@@ -396,7 +402,7 @@
         }
 
         function handleMonitorCommand(data) {
-            // 리모컨 접속 확인용 핑(Ping) 수신 시 상태 즉시 회신
+            // 리모컨 접속 확인용 노크(PING) 받으면 즉시 상태 응답
             if (data.type === 'PING') {
                 sendState();
                 return;
@@ -436,7 +442,7 @@
         }
 
         // ==========================================
-        // 2. 스마트폰 리모컨 로직 (스마트 Handshake 적용)
+        // 2. 스마트폰 리모컨 (PIN 오류 검증 코드)
         // ==========================================
         let verifyTimer = null;
         let pingInterval = null;
@@ -452,7 +458,7 @@
             currentPin = pin;
             const btn = document.getElementById('btnConnectRemote');
             btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>모니터 찾는 중...`;
+            btn.innerText = "연결 중...";
 
             const clientId = 'rem_' + Math.random().toString(16).substr(2, 8);
             mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, MQTT_PATH, clientId);
@@ -465,18 +471,18 @@
                 try {
                     const data = JSON.parse(message.payloadString);
                     
-                    // 태블릿 모니터로부터 최초 응답(STATE)을 받았을 때 비로소 리모컨 화면 진입!
+                    // 태블릿 모니터가 STATE 응답을 보냈을 때만 리모컨 화면을 열어줌!
                     if (!isVerified) {
                         isVerified = true;
                         if (verifyTimer) clearTimeout(verifyTimer);
                         if (pingInterval) clearInterval(pingInterval);
 
                         btn.disabled = false;
-                        btn.innerHTML = `<i class="fa-solid fa-link mr-2"></i>접속`;
+                        btn.innerText = "연결";
 
                         showView('remoteView');
-                        document.getElementById('remotePinBadge').innerText = `PIN: ${currentPin} (연결됨)`;
-                        showToast('🟢 태블릿 모니터와 정상 연결되었습니다!', 'success');
+                        document.getElementById('remotePinBadge').innerText = `PIN: ${currentPin}`;
+                        showToast('모니터와 연결되었습니다!', 'success');
                     }
 
                     updateRemoteUI(data);
@@ -493,37 +499,36 @@
                     isVerified = false;
                     let attempts = 0;
 
-                    // 태블릿에 노크(PING) 전송
                     const sendPing = () => {
                         attempts++;
                         sendCommand({ type: 'PING' });
                     };
                     sendPing();
 
-                    // 2초 간격으로 최대 3회 노크 재시도 (통신 누락 방지)
+                    // 모바일 통신 지연 대비 최대 3회 재시도
                     pingInterval = setInterval(() => {
                         if (!isVerified && attempts < 3) {
                             sendPing();
                         } else {
                             clearInterval(pingInterval);
                         }
-                    }, 2000);
+                    }, 1800);
 
-                    // 6초 동안 태블릿 응답이 없으면 엉뚱한 PIN 번호로 판단하고 차단
+                    // 5.5초 동안 응답이 없으면 엉뚱한 PIN 번호로 판단하고 차단
                     verifyTimer = setTimeout(() => {
                         clearInterval(pingInterval);
                         if (!isVerified) {
                             try { mqttClient.disconnect(); } catch(e){}
                             btn.disabled = false;
-                            btn.innerHTML = `<i class="fa-solid fa-link mr-2"></i>접속`;
-                            showToast(`❌ 해당 PIN [${currentPin}]의 모니터를 찾을 수 없습니다. 태블릿 화면의 번호를 확인하세요.`, 'error', 4500);
+                            btn.innerText = "연결";
+                            showToast(`❌ 모니터를 찾을 수 없습니다. (PIN: ${currentPin} 확인)`, 'error', 4000);
                         }
-                    }, 6000);
+                    }, 5500);
                 },
                 onFailure: (err) => {
                     btn.disabled = false;
-                    btn.innerHTML = `<i class="fa-solid fa-link mr-2"></i>접속`;
-                    showToast('중계 서버 연결 실패. 잠시 후 다시 시도해주세요.', 'error');
+                    btn.innerText = "연결";
+                    showToast('서버 접속 실패. 잠시 후 다시 시도해주세요.', 'error');
                 }
             });
         }
@@ -539,19 +544,19 @@
             if (data.type === 'STATE') {
                 document.getElementById('remoteNowPlaying').innerText = data.currentSong ? data.currentSong.title : '재생 중인 곡 없음';
                 document.getElementById('tabQueueCount').innerText = data.queue.length;
-                document.getElementById('remoteQueueCountText').innerText = `${data.queue.length}곡 대기 중`;
+                document.getElementById('remoteQueueCountText').innerText = `${data.queue.length}곡`;
 
                 const queueList = document.getElementById('queueList');
                 if (data.queue.length === 0) {
                     queueList.innerHTML = `<div class="text-center py-8 text-slate-500 text-xs">예약된 곡이 없습니다.</div>`;
                 } else {
                     queueList.innerHTML = data.queue.map((song, idx) => `
-                        <div class="glass-panel p-3 rounded-xl flex items-center justify-between">
-                            <div class="flex items-center gap-2.5 overflow-hidden mr-2">
-                                <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-400 flex items-center justify-center text-[10px] font-bold shrink-0">${idx + 1}</span>
-                                <span class="text-xs font-semibold text-slate-200 truncate">${song.title}</span>
+                        <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between">
+                            <div class="flex items-center gap-2 overflow-hidden mr-2">
+                                <span class="w-4 h-4 rounded bg-slate-800 text-slate-400 flex items-center justify-center text-[10px] font-bold shrink-0">${idx + 1}</span>
+                                <span class="text-xs text-slate-200 truncate">${song.title}</span>
                             </div>
-                            <button onclick="cancelQueue('${song.queueId}')" class="text-slate-500 hover:text-rose-400 p-1.5 text-xs"><i class="fa-solid fa-trash-can"></i></button>
+                            <button onclick="cancelQueue('${song.queueId}')" class="text-slate-500 hover:text-rose-400 p-1 text-xs shrink-0"><i class="fa-solid fa-trash-can"></i></button>
                         </div>
                     `).join('');
                 }
@@ -559,17 +564,17 @@
         }
 
         // ==========================================
-        // 3. 곡 검색 & 리모컨 제어 로직
+        // 3. 곡 검색 & 제어 로직
         // ==========================================
         function setFilter(filter) {
             activeFilter = filter;
             document.querySelectorAll('.filter-btn').forEach(btn => {
                 if (btn.innerText.includes(filter)) {
-                    btn.classList.remove('bg-slate-800', 'text-slate-300');
-                    btn.classList.add('bg-sky-500', 'text-white');
+                    btn.classList.remove('bg-slate-900', 'text-slate-400');
+                    btn.classList.add('bg-sky-600', 'text-white');
                 } else {
-                    btn.classList.remove('bg-sky-500', 'text-white');
-                    btn.classList.add('bg-slate-800', 'text-slate-300');
+                    btn.classList.remove('bg-sky-600', 'text-white');
+                    btn.classList.add('bg-slate-900', 'text-slate-400');
                 }
             });
             if (document.getElementById('searchInput').value.trim()) {
@@ -582,7 +587,7 @@
             if (!query) return;
 
             const resultsContainer = document.getElementById('searchResults');
-            resultsContainer.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs"><i class="fa-solid fa-spinner fa-spin text-xl mb-2 block text-sky-400"></i>검색 중...</div>`;
+            resultsContainer.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs"><i class="fa-solid fa-spinner fa-spin text-lg mb-2 block"></i>검색 중...</div>`;
 
             let searchQuery = query;
             if (activeFilter === '금영') searchQuery += ' KY 금영 노래방';
@@ -612,19 +617,19 @@
                     const isFav = favorites.some(f => f.videoId === videoId);
 
                     const div = document.createElement('div');
-                    div.className = 'glass-panel p-2.5 rounded-xl flex items-center justify-between gap-2.5';
+                    div.className = 'bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center justify-between gap-2';
                     div.innerHTML = `
                         <img src="${thumb}" class="w-12 h-9 rounded-lg object-cover shrink-0">
                         <div class="flex-1 min-w-0">
-                            <h4 class="text-xs font-semibold text-white truncate leading-tight mb-1">${title}</h4>
+                            <h4 class="text-xs font-semibold text-white truncate mb-0.5">${title}</h4>
                             <span class="text-[10px] text-slate-400 block truncate">${item.snippet.channelTitle}</span>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button onclick="toggleFavoriteByCache('${videoId}')" class="p-2 text-slate-400 hover:text-amber-400 text-xs">
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="toggleFavoriteByCache('${videoId}')" class="p-1.5 text-slate-400 hover:text-amber-400 text-xs">
                                 <i class="fa-${isFav ? 'solid text-amber-400' : 'regular'} fa-star"></i>
                             </button>
-                            <button onclick="reqEnqueue('${videoId}')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-400 rounded-lg text-xs font-bold transition">예약</button>
-                            <button onclick="reqPlayNow('${videoId}')" class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold transition">시작</button>
+                            <button onclick="reqEnqueue('${videoId}')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-sky-400 rounded-lg text-xs font-bold">예약</button>
+                            <button onclick="reqPlayNow('${videoId}')" class="px-2 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold">시작</button>
                         </div>
                     `;
                     resultsContainer.appendChild(div);
@@ -638,8 +643,7 @@
             document.getElementById('searchInput').value = '';
             document.getElementById('searchResults').innerHTML = `
                 <div class="text-center py-12 text-slate-500 text-xs">
-                    <i class="fa-solid fa-music text-2xl mb-2 block"></i>
-                    원하시는 노래를 검색해보세요!
+                    부르고 싶은 노래를 검색해보세요!
                 </div>
             `;
         }
@@ -666,7 +670,7 @@
 
         function skipSong() {
             sendCommand({ type: 'SKIP' });
-            showToast('간주점프 / 다음 곡 넘김', 'info');
+            showToast('다음 곡으로 넘어갑니다.', 'info');
         }
 
         function cancelQueue(queueId) {
@@ -675,7 +679,7 @@
         }
 
         // ==========================================
-        // 4. 애창곡 보관함 관리
+        // 4. 애창곡 관리
         // ==========================================
         function toggleFavoriteByCache(videoId) {
             const song = songCache[videoId];
@@ -700,24 +704,24 @@
             const favList = document.getElementById('favList');
 
             if (favorites.length === 0) {
-                favList.innerHTML = `<div class="text-center py-12 text-slate-500 text-xs">저장된 애창곡이 없습니다.<br>자주 부르는 곡에 별표(★)를 눌러보세요!</div>`;
+                favList.innerHTML = `<div class="text-center py-12 text-slate-500 text-xs">저장된 애창곡이 없습니다.<br>검색 후 별표(★)를 눌러 등록해보세요!</div>`;
                 return;
             }
 
             favList.innerHTML = favorites.map(song => {
                 songCache[song.videoId] = song;
                 return `
-                    <div class="glass-panel p-2.5 rounded-xl flex items-center justify-between gap-2.5">
+                    <div class="bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center justify-between gap-2">
                         <img src="${song.thumb}" class="w-12 h-9 rounded-lg object-cover shrink-0">
                         <div class="flex-1 min-w-0">
-                            <h4 class="text-xs font-semibold text-white truncate leading-tight">${song.title}</h4>
+                            <h4 class="text-xs font-semibold text-white truncate">${song.title}</h4>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button onclick="toggleFavoriteByCache('${song.videoId}')" class="p-2 text-amber-400 hover:text-slate-400 text-xs">
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="toggleFavoriteByCache('${song.videoId}')" class="p-1.5 text-amber-400 text-xs">
                                 <i class="fa-solid fa-star"></i>
                             </button>
-                            <button onclick="reqEnqueue('${song.videoId}')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-400 rounded-lg text-xs font-bold transition">예약</button>
-                            <button onclick="reqPlayNow('${song.videoId}')" class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold transition">시작</button>
+                            <button onclick="reqEnqueue('${song.videoId}')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-sky-400 rounded-lg text-xs font-bold">예약</button>
+                            <button onclick="reqPlayNow('${song.videoId}')" class="px-2 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold">시작</button>
                         </div>
                     </div>
                 `;
@@ -727,19 +731,19 @@
         function switchTab(tab) {
             ['Search', 'Queue', 'Fav'].forEach(t => {
                 document.getElementById(`section${t}`).classList.add('hidden');
-                document.getElementById(`tab${t}`).classList.remove('active-tab');
+                document.getElementById(`tab${t}`).classList.remove('tab-active');
                 document.getElementById(`tab${t}`).classList.add('text-slate-400');
             });
 
             if (tab === 'search') {
                 document.getElementById('sectionSearch').classList.remove('hidden');
-                document.getElementById('tabSearch').classList.add('active-tab');
+                document.getElementById('tabSearch').classList.add('tab-active');
             } else if (tab === 'queue') {
                 document.getElementById('sectionQueue').classList.remove('hidden');
-                document.getElementById('tabQueue').classList.add('active-tab');
+                document.getElementById('tabQueue').classList.add('tab-active');
             } else if (tab === 'fav') {
                 document.getElementById('sectionFav').classList.remove('hidden');
-                document.getElementById('tabFav').classList.add('active-tab');
+                document.getElementById('tabFav').classList.add('tab-active');
                 renderFavorites();
             }
         }
