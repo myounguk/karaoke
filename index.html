@@ -53,7 +53,7 @@
 </head>
 <body class="min-h-screen flex flex-col font-sans select-none">
 
-    <!-- Top Navigation Bar -->
+    <!-- Header Navigation -->
     <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-50 px-4 py-3 flex justify-between items-center">
         <div class="flex items-center space-x-2">
             <i class="fa-solid fa-microphone-lines text-pink-500 text-xl"></i>
@@ -302,10 +302,6 @@
         let isAudioUnlocked = false;
         let isTryingFallback = false;
 
-        // Handshake Timer
-        let handshakeTimer = null;
-        let isHandshakeVerified = false;
-
         window.addEventListener('DOMContentLoaded', () => {
             renderFavorites();
         });
@@ -331,7 +327,6 @@
 
             updateConnectionBadge('온라인 (방 ' + currentPin + ')', 'emerald');
             
-            // Connect MQTT & Broadcast initial online presence
             initMQTT(currentPin, onScreenMqttMessage, () => {
                 broadcastScreenState();
             });
@@ -593,12 +588,11 @@
             };
             const message = new Paho.MQTT.Message(JSON.stringify(state));
             message.destinationName = `karaoke/${currentPin}/state`;
-            message.retained = true; // Retain message so new Remotes get it instantly!
             mqttClient.send(message);
         }
 
         // ==========================================
-        // REMOTE CONTROLLER & ROBUST HANDSHAKE
+        // REMOTE CONTROLLER (Instant Connection)
         // ==========================================
         function setupRemoteMode() {
             appMode = 'remote';
@@ -618,52 +612,27 @@
             }
 
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>태블릿 찾는 중...';
-            isHandshakeVerified = false;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>연결 중...';
             currentPin = pin;
 
             initMQTT(pin, onRemoteMqttMessage, () => {
-                // Send Ping signal to screen
-                const pingMsg = new Paho.MQTT.Message(JSON.stringify({ action: 'ping' }));
-                pingMsg.destinationName = `karaoke/${pin}/cmd`;
-                mqttClient.send(pingMsg);
+                btn.disabled = false;
+                btn.innerHTML = '연결하기';
 
-                // Start 3.0s Handshake Timeout
-                clearTimeout(handshakeTimer);
-                handshakeTimer = setTimeout(() => {
-                    if (!isHandshakeVerified) {
-                        try {
-                            mqttClient.disconnect();
-                        } catch(e) {}
-                        mqttClient = null;
+                // Immediately open remote workspace
+                document.getElementById('remoteConnectBox').classList.add('hidden');
+                updateConnectionBadge('태블릿 연결됨 (방 ' + pin + ')', 'emerald');
+                showToast(`태블릿(방 ${pin})과 연결되었습니다!`);
 
-                        btn.disabled = false;
-                        btn.innerHTML = '연결하기';
-                        updateConnectionBadge('태블릿 연결 대기', 'yellow');
-
-                        alert(`❌ PIN [${pin}] 번호와 일치하는 태블릿 모니터를 찾을 수 없습니다.\n\n태블릿이 '모니터 화면 모드'로 켜져 있는지 확인하고 PIN 번호를 다시 입력해 주세요.`);
-                    }
-                }, 3000);
+                // Request tablet current state
+                sendRemoteCommand('ping');
             });
         }
 
         function onRemoteMqttMessage(payload) {
-            // Check if this payload is from the valid Screen Monitor
-            if (payload && payload.isScreenOnline && payload.pin === currentPin) {
-                if (!isHandshakeVerified) {
-                    isHandshakeVerified = true;
-                    clearTimeout(handshakeTimer);
-
-                    const btn = document.getElementById('btnConnectRemote');
-                    btn.disabled = false;
-                    btn.innerHTML = '연결하기';
-
-                    document.getElementById('remoteConnectBox').classList.add('hidden');
-                    updateConnectionBadge('태블릿 연결됨 (방 ' + currentPin + ')', 'emerald');
-                    showToast(`태블릿(방 ${currentPin})과 정상 연결되었습니다! 🎉`);
-                }
+            if (payload.isScreenOnline) {
+                updateConnectionBadge('태블릿 연결됨 (방 ' + currentPin + ')', 'emerald');
             }
-
             if (payload.nowPlaying !== undefined) {
                 nowPlaying = payload.nowPlaying;
                 document.getElementById('remoteNowPlayingTitle').innerText = nowPlaying ? nowPlaying.title : "재생 중인 곡 없음";
@@ -676,8 +645,8 @@
         }
 
         function sendRemoteCommand(action, data = {}) {
-            if (!mqttClient || !currentPin || !isHandshakeVerified) {
-                alert("모니터 태블릿과 먼저 정상 연결해주세요.");
+            if (!mqttClient || !currentPin) {
+                alert("모니터 태블릿과 먼저 연결해주세요.");
                 return;
             }
             const payload = Object.assign({ action: action }, data);
@@ -892,7 +861,7 @@
             mqttClient.onConnectionLost = function (responseObject) {
                 if (responseObject.errorCode !== 0) {
                     updateConnectionBadge("재연결 중...", "yellow");
-                    setTimeout(() => initMQTT(pin, onMessageCallback, onConnectSuccess), 3000);
+                    setTimeout(() => initMQTT(pin, onMessageCallback, onConnectSuccess), 2000);
                 }
             };
 
@@ -918,12 +887,8 @@
                     }
                 },
                 onFailure: function (err) {
+                    console.error("MQTT Connect Error:", err);
                     updateConnectionBadge("연결 실패 (재시도)", "red");
-                    if (appMode === 'remote') {
-                        const btn = document.getElementById('btnConnectRemote');
-                        btn.disabled = false;
-                        btn.innerHTML = '연결하기';
-                    }
                 }
             });
         }
