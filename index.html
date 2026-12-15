@@ -300,7 +300,26 @@
 
     <!-- Core App Logic -->
     <script>
-        const YOUTUBE_API_KEY = "AIzaSyALq1B_EC3qDgpL6bCWRqCS3JGNO3GDD54";
+        // YouTube Data API 키는 코드에 넣지 않습니다. 이 기기(localStorage)에 저장된 값을 사용합니다.
+        // 최초 1회 브라우저 콘솔에서: localStorage.setItem('karaoke_youtube_api_key', '발급받은키')
+        // 또는 검색 시 나타나는 입력창에 키를 넣으면 이 기기에만 저장됩니다.
+        const YOUTUBE_API_KEY_STORAGE = "karaoke_youtube_api_key";
+        function getYoutubeApiKey() {
+            let stored = "";
+            try { stored = (localStorage.getItem(YOUTUBE_API_KEY_STORAGE) || "").trim(); } catch (e) { stored = ""; }
+            if (stored) return stored;
+
+            const entered = prompt(
+                "YouTube Data API 키가 아직 설정되지 않았습니다.\n\n검색 기능을 사용하려면 API 키를 입력해 주세요.\n(이 기기에만 저장되며 코드에는 남지 않습니다.)",
+                ""
+            );
+            if (entered && entered.trim()) {
+                const key = entered.trim();
+                try { localStorage.setItem(YOUTUBE_API_KEY_STORAGE, key); } catch (e) {}
+                return key;
+            }
+            return "";
+        }
         const MQTT_BROKER = "broker.emqx.io";
         const MQTT_PORT = 8084;
 
@@ -454,6 +473,12 @@
                 .trim();
 
             const fallbackQuery = `${cleanTitle} 노래방 MR 가사`;
+            const YOUTUBE_API_KEY = getYoutubeApiKey();
+            if (!YOUTUBE_API_KEY) {
+                showScreenError("YouTube API 키가 없어 대체 반주를 찾을 수 없습니다. 다음 곡으로 넘어갑니다.");
+                setTimeout(() => playNextScreenSong(), 2500);
+                return;
+            }
             const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=5&q=${encodeURIComponent(fallbackQuery)}&type=video&videoEmbeddable=true&key=${YOUTUBE_API_KEY}`;
 
             try {
@@ -750,6 +775,12 @@
             resultsList.innerHTML = '';
 
             const fullQuery = `${query} ${currentFilter}`;
+            const YOUTUBE_API_KEY = getYoutubeApiKey();
+            if (!YOUTUBE_API_KEY) {
+                loading.classList.add('hidden');
+                resultsList.innerHTML = '<div class="text-center py-8 text-amber-400 text-xs leading-relaxed">YouTube API 키가 설정되지 않아 검색할 수 없습니다.<br>키를 입력하면 이 기기에만 저장되고 코드에는 남지 않습니다.</div>';
+                return;
+            }
             const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${encodeURIComponent(fullQuery)}&type=video&videoEmbeddable=true&key=${YOUTUBE_API_KEY}`;
 
             try {
