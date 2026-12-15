@@ -477,6 +477,19 @@
         let remoteVerifyTimer = null;
         let remotePingInterval = null;
 
+        // ==========================================
+        // 리모컨 세션 식별 · 하트비트 · 재연결 관리
+        // ==========================================
+        const remoteInstanceId = 'rmt_' + Math.random().toString(16).slice(2, 10);
+        const REMOTE_HEARTBEAT_MS = 20000;   // 리모컨 생존 신호 전송 주기
+        const REMOTE_STALE_MS = 55000;       // 이 시간 동안 응답이 없으면 연결 해제로 판단
+        const REMOTE_SWEEP_MS = 5000;        // 모니터 쪽 연결 대수 정리 주기
+        let remoteHeartbeatTimer = null;     // 리모컨: 하트비트 인터벌
+        let connectedRemotes = {};           // 모니터: remoteId -> lastSeen(ms)
+        let remoteSweepTimer = null;         // 모니터: 정리 타이머
+        let mqttReconnectTimer = null;       // 공통: 단일 재연결 예약 타이머
+        let lastMqttMessageAt = Date.now();  // 마지막 수신 시각(죽은 소켓 감지용)
+
         window.addEventListener('DOMContentLoaded', () => {
             renderFavorites();
             renderTopRanking();
@@ -484,6 +497,9 @@
 
         function toggleModeSelection() {
             if (confirm("모드를 전환하시겠습니까? 현재 연결이 초기화됩니다.")) {
+                // 모드 변경 전 리모컨 세션 종료 알림
+                if (appMode === 'remote' && currentPin) stopRemoteHeartbeat(true);
+                if (typeof clearMqttReconnectTimer === 'function') clearMqttReconnectTimer();
                 location.reload();
             }
         }
@@ -502,9 +518,13 @@
 
             updateConnectionBadge('온라인 (방 ' + currentPin + ')', 'emerald');
             renderTopRanking();
-            initMQTT(currentPin, onScreenMqttMessage, () => {
-                broadcastScreenState();
-            });
+
+            // 연결된 스마트폰 대수 추적 시작
+            connectedRemotes = {};
+            updateScreenRemoteCount();
+            startRemoteSweep();
+
+            initMQTT(currentPin, onScreenMqttMessage, onScreenConnected);
 
             loadYouTubeAPI();
         }
@@ -906,6 +926,19 @@
         function onScreenMqttMessage(payload) {
             if (!payload || !payload.action) return;
 
+            // 리모컨 세션 추적: remoteId가 찍힌 모든 명령 = 살아있는 리모컨으로 간주
+            if (payload.remoteId) {
+                if (payload.action === 'bye_remote') {
+                    delete connectedRemotes[payload.remoteId];
+                } else {
+                    connectedRemotes[payload.remoteId] = Date.now();
+                }
+                updateScreenRemoteCount();
+            }
+
+            // 리모컨 생존 신호는 연결 추적만 하고 별도 처리 없음
+            if (payload.action === 'heartbeat' || payload.action === 'bye_remote') return;
+
             // 리모컨 접속 확인 요청에 즉시 상태 응답
             if (payload.action === 'request_state' || payload.action === 'ping') {
                 broadcastScreenState();
@@ -953,6 +986,41 @@
             const message = new Paho.MQTT.Message(JSON.stringify(state));
             message.destinationName = `karaoke/${currentPin}/state`;
             mqttClient.send(message);
+        }
+
+        // ----- 모니터: 연결된 스마트폰 대수 표시 -----
+        function updateScreenRemoteCount() {
+            const el = document.getElementById('screenRemoteCount');
+            if (!el) return;
+            const count = Object.keys(connectedRemotes).length;
+            el.innerText = count > 0 ? `스마트폰 ${count}대 연결됨` : '스마트폰 연결 대기 중';
+        }
+
+        // 오래 응답 없는 리모컨 정리 (앱이 그냥 꺼져 bye_remote도 못 보낸 경우 대비)
+        function sweepStaleRemotes() {
+            const now = Date.now();
+            let changed = false;
+            Object.keys(connectedRemotes).forEach(id => {
+                if (now - connectedRemotes[id] > REMOTE_STALE_MS) {
+                    delete connectedRemotes[id];
+                    changed = true;
+                }
+            });
+            if (changed) updateScreenRemoteCount();
+        }
+
+        function startRemoteSweep() {
+            if (remoteSweepTimer) return;
+            remoteSweepTimer = setInterval(sweepStaleRemotes, REMOTE_SWEEP_MS);
+        }
+
+        // 모니터가 브로커에 연결될 때(재연결 포함)마다 실행
+        function onScreenConnected() {
+            if (currentPin) updateConnectionBadge('온라인 (방 ' + currentPin + ')', 'emerald');
+            startRemoteSweep();
+            sweepStaleRemotes();
+            updateScreenRemoteCount();
+            broadcastScreenState();
         }
 
         // ==========================================
@@ -1609,8 +1677,15 @@
             if (remoteVerifyTimer) clearTimeout(remoteVerifyTimer);
             if (remotePingInterval) clearInterval(remotePingInterval);
 
-            initMQTT(pin, onRemoteMqttMessage, () => {
-                // 브로커에 접속 후 태블릿 존재 여부 확인(Ping) 전송
+            initMQTT(pin, onRemoteMqttMessage, onRemoteConnected);
+        }
+
+        // 리모컨이 브로커에 연결될 때마다 실행 (최초 연결·자동 재연결·화면 꺼짐 복귀 모두)
+        function onRemoteConnected() {
+            startRemoteHeartbeat();
+
+            if (!isRemoteVerified) {
+                // 아직 검증 전: 태블릿 존재 여부 확인(Ping), 모바일 지연 대비 최대 3회 재전송
                 let attempts = 0;
                 const sendCheck = () => {
                     attempts++;
@@ -1618,7 +1693,7 @@
                 };
                 sendCheck();
 
-                // 모바일 환경 통신 지연 대비 최대 3회 재전송
+                if (remotePingInterval) clearInterval(remotePingInterval);
                 remotePingInterval = setInterval(() => {
                     if (!isRemoteVerified && attempts < 3) {
                         sendCheck();
@@ -1628,17 +1703,44 @@
                 }, 1500);
 
                 // 5초 동안 태블릿 응답이 없으면 잘못된 PIN으로 판단하고 차단
+                if (remoteVerifyTimer) clearTimeout(remoteVerifyTimer);
                 remoteVerifyTimer = setTimeout(() => {
                     clearInterval(remotePingInterval);
                     if (!isRemoteVerified) {
+                        stopRemoteHeartbeat(true);
                         try { mqttClient.disconnect(); } catch(e){}
+                        const connectBtn = document.getElementById('remoteConnectBtn');
                         connectBtn.disabled = false;
                         connectBtn.innerHTML = '연결하기';
                         updateConnectionBadge('연결 실패', 'red');
                         showToast(`❌ 모니터 태블릿을 찾을 수 없습니다. (PIN: ${currentPin} 확인)`);
                     }
                 }, 5000);
-            });
+            } else {
+                // 이미 검증된 리모컨의 재연결: 배지를 즉시 복구하고 최신 상태 동기화
+                updateConnectionBadge('태블릿 연결됨 (방 ' + currentPin + ')', 'emerald');
+                sendRemoteCommand('request_state');
+            }
+        }
+
+        // ----- 리모컨: 20초마다 생존 신호 -----
+        function startRemoteHeartbeat() {
+            stopRemoteHeartbeat(false);
+            remoteHeartbeatTimer = setInterval(() => {
+                if (mqttClient && mqttClient.isConnected()) {
+                    sendRemoteCommand('heartbeat');
+                }
+            }, REMOTE_HEARTBEAT_MS);
+        }
+
+        function stopRemoteHeartbeat(sendBye) {
+            if (remoteHeartbeatTimer) {
+                clearInterval(remoteHeartbeatTimer);
+                remoteHeartbeatTimer = null;
+            }
+            if (sendBye) {
+                sendRemoteCommand('bye_remote');
+            }
         }
 
         function onRemoteMqttMessage(payload) {
@@ -1653,9 +1755,11 @@
                 connectBtn.innerHTML = '연결하기';
 
                 document.getElementById('remoteConnectBox').classList.add('hidden');
-                updateConnectionBadge('태블릿 연결됨 (방 ' + currentPin + ')', 'emerald');
                 showToast("🟢 모니터 태블릿과 정상 연결되었습니다!");
             }
+
+            // 화면이 꺼졌다 켜져 '재연결 중...'이 되었더라도, 메시지를 받으면 배지를 항상 정상으로 복구
+            updateConnectionBadge('태블릿 연결됨 (방 ' + currentPin + ')', 'emerald');
 
             if (payload.nowPlaying !== undefined) {
                 nowPlaying = payload.nowPlaying;
@@ -1672,7 +1776,7 @@
             if (!mqttClient || !currentPin || !mqttClient.isConnected()) {
                 return;
             }
-            const payload = Object.assign({ action: action }, data);
+            const payload = Object.assign({ action: action, remoteId: remoteInstanceId }, data);
             const message = new Paho.MQTT.Message(JSON.stringify(payload));
             message.destinationName = `karaoke/${currentPin}/cmd`;
             mqttClient.send(message);
@@ -1922,17 +2026,34 @@
         }
 
         function initMQTT(pin, onMessageCallback, onConnectSuccess) {
-            const clientId = "karaoke_" + appMode + "_" + Math.random().toString(16).substr(2, 8);
-            mqttClient = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
+            // 중복 재연결 방지: 예약된 재연결은 모두 취소
+            clearMqttReconnectTimer();
 
-            mqttClient.onConnectionLost = function (responseObject) {
-                if (responseObject.errorCode !== 0) {
+            // 새 연결 전 이전 클라이언트를 안전하게 정리
+            const prevClient = mqttClient;
+            mqttClient = null;
+            if (prevClient) {
+                prevClient.onConnectionLost = function () {};
+                prevClient.onMessageArrived = function () {};
+                try {
+                    if (prevClient.isConnected()) prevClient.disconnect();
+                } catch (e) { /* 이미 종료된 소켓 — 무시 */ }
+            }
+
+            const clientId = "karaoke_" + appMode + "_" + Math.random().toString(16).substr(2, 8);
+            const client = new Paho.MQTT.Client(MQTT_BROKER, MQTT_PORT, "/mqtt", clientId);
+            mqttClient = client;
+
+            client.onConnectionLost = function (responseObject) {
+                if (client !== mqttClient) return;   // 이미 새 클라이언트로 교체된 경우 무시
+                if (responseObject && responseObject.errorCode !== 0) {
                     updateConnectionBadge("재연결 중...", "yellow");
-                    setTimeout(() => initMQTT(pin, onMessageCallback, onConnectSuccess), 3000);
+                    scheduleMqttReconnect(pin, onMessageCallback, onConnectSuccess);
                 }
             };
 
-            mqttClient.onMessageArrived = function (message) {
+            client.onMessageArrived = function (message) {
+                lastMqttMessageAt = Date.now();
                 try {
                     const payload = JSON.parse(message.payloadString);
                     onMessageCallback(payload);
@@ -1941,25 +2062,92 @@
                 }
             };
 
-            mqttClient.connect({
+            client.connect({
                 useSSL: true,
                 onSuccess: function () {
+                    if (client !== mqttClient) return;
+                    clearMqttReconnectTimer();
+                    lastMqttMessageAt = Date.now();
                     if (appMode === 'screen') {
-                        mqttClient.subscribe(`karaoke/${pin}/cmd`);
-                        document.getElementById('screenRemoteCount').innerText = "스마트폰 연결 대기 중";
+                        client.subscribe(`karaoke/${pin}/cmd`);
                     } else if (appMode === 'remote') {
-                        mqttClient.subscribe(`karaoke/${pin}/state`);
+                        client.subscribe(`karaoke/${pin}/state`);
                     }
                     if (typeof onConnectSuccess === 'function') {
                         onConnectSuccess();
                     }
                 },
                 onFailure: function (err) {
-                    updateConnectionBadge("연결 실패 (재시도)", "red");
-                    setTimeout(() => initMQTT(pin, onMessageCallback, onConnectSuccess), 3000);
+                    if (client !== mqttClient) return;
+                    if (appMode === 'remote' && isRemoteVerified) {
+                        updateConnectionBadge("재연결 중...", "yellow");
+                    } else {
+                        updateConnectionBadge("연결 실패 (재시도)", "red");
+                    }
+                    scheduleMqttReconnect(pin, onMessageCallback, onConnectSuccess);
                 }
             });
         }
+
+        function clearMqttReconnectTimer() {
+            if (mqttReconnectTimer) {
+                clearTimeout(mqttReconnectTimer);
+                mqttReconnectTimer = null;
+            }
+        }
+
+        // 재연결은 항상 단일 타이머로만 예약 — 여러 번 끊겨도 중복 재연결이 겹치지 않음
+        function scheduleMqttReconnect(pin, onMessageCallback, onConnectSuccess, delayMs) {
+            if (mqttReconnectTimer) return;
+            mqttReconnectTimer = setTimeout(() => {
+                mqttReconnectTimer = null;
+                initMQTT(currentPin || pin, onMessageCallback, onConnectSuccess);
+            }, typeof delayMs === 'number' ? delayMs : 3000);
+        }
+
+        // 화면을 다시 켜거나 앱으로 복귀했을 때: 3초 대기 없이 즉시 연결 복구
+        function resumeMqttConnection() {
+            if (!appMode || !currentPin) return;
+
+            const connected = !!(mqttClient && mqttClient.isConnected());
+            // 연결됨으로 보이지만 소켓이 죽어 응답이 오래 없는 경우도 재연결 대상
+            const staleSocket = connected && (Date.now() - lastMqttMessageAt > 65000);
+
+            if (!connected || (appMode === 'remote' && staleSocket)) {
+                clearMqttReconnectTimer();
+                if (appMode === 'remote') {
+                    initMQTT(currentPin, onRemoteMqttMessage, onRemoteConnected);
+                } else {
+                    initMQTT(currentPin, onScreenMqttMessage, onScreenConnected);
+                }
+                return;
+            }
+
+            if (appMode === 'remote') {
+                if (isRemoteVerified) {
+                    updateConnectionBadge('태블릿 연결됨 (방 ' + currentPin + ')', 'emerald');
+                    sendRemoteCommand('request_state');
+                }
+                startRemoteHeartbeat();
+            } else {
+                updateConnectionBadge('온라인 (방 ' + currentPin + ')', 'emerald');
+                updateScreenRemoteCount();
+                broadcastScreenState();
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') resumeMqttConnection();
+        });
+
+        window.addEventListener('pageshow', () => resumeMqttConnection());
+
+        window.addEventListener('beforeunload', () => {
+            if (appMode === 'remote' && currentPin) stopRemoteHeartbeat(true);
+        });
+        window.addEventListener('pagehide', () => {
+            if (appMode === 'remote' && currentPin) stopRemoteHeartbeat(true);
+        });
 
         function updateConnectionBadge(text, color) {
             const badge = document.getElementById('connectionBadge');
