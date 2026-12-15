@@ -66,6 +66,37 @@
             border-radius: 0;
             border: none;
         }
+
+        /* ===== 🎤 노래방 채점 결과 모달 ===== */
+        @keyframes scorePopIn {
+            0% { transform: scale(0.84); opacity: 0; }
+            60% { transform: scale(1.03); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .score-modal-card { animation: scorePopIn 0.45s cubic-bezier(.2, .9, .3, 1.2) both; }
+        @keyframes scoreGlow {
+            0%, 100% { filter: drop-shadow(0 0 14px rgba(236, 72, 153, 0.85)) drop-shadow(0 0 34px rgba(139, 92, 246, 0.5)); }
+            50% { filter: drop-shadow(0 0 26px rgba(236, 72, 153, 1)) drop-shadow(0 0 58px rgba(139, 92, 246, 0.8)); }
+        }
+        .score-glow { animation: scoreGlow 1.9s ease-in-out infinite; }
+        @keyframes confettiFall {
+            0% { transform: translate3d(0, -8%, 0) rotate(0deg); opacity: 1; }
+            100% { transform: translate3d(var(--drift, 0px), 118%, 0) rotate(760deg); opacity: 0.85; }
+        }
+        .confetti-piece { position: absolute; top: 0; will-change: transform; animation-name: confettiFall; animation-timing-function: linear; animation-fill-mode: forwards; }
+        @keyframes micPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.18); opacity: 0.85; }
+        }
+        .mic-live { animation: micPulse 1.3s ease-in-out infinite; }
+
+        /* ===== 리모컨 효과음 버스트 ===== */
+        @keyframes sfxBurst {
+            0% { transform: translateY(10%) scale(0.4) rotate(-12deg); opacity: 0; }
+            18% { transform: translateY(-6%) scale(1.15) rotate(4deg); opacity: 1; }
+            100% { transform: translateY(-120%) scale(1.5) rotate(14deg); opacity: 0; }
+        }
+        .sfx-float { position: absolute; animation-name: sfxBurst; animation-timing-function: ease-out; animation-fill-mode: forwards; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans select-none">
@@ -130,6 +161,9 @@
                     <span id="screenPinDisplay" class="text-2xl font-black text-pink-400 tracking-widest bg-pink-950/40 px-3 py-0.5 rounded-lg border border-pink-500/30">----</span>
                 </div>
                 <div class="flex items-center space-x-3">
+                    <button id="micScoreBtn" onclick="toggleMicScoring()" title="마이크로 노래 실력을 채점합니다 (스피커 하울링 없이 측정)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center border border-slate-700 transition">
+                        <i id="micScoreIcon" class="fa-solid fa-microphone-slash mr-1.5"></i><span id="micScoreLabel">채점 마이크 OFF</span>
+                    </button>
                     <button onclick="toggleFullscreenPlayer()" class="bg-purple-600 hover:bg-purple-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center shadow transition">
                         <i class="fa-solid fa-expand mr-1.5"></i>전체 화면
                     </button>
@@ -191,10 +225,53 @@
                 <div id="ytPlayerContainer" class="w-full h-full">
                     <div id="player" class="w-full h-full"></div>
                 </div>
+
+                <!-- 효과음 시각 이펙트 레이어 -->
+                <div id="sfxLayer" class="absolute inset-0 z-30 pointer-events-none overflow-hidden"></div>
+
+                <!-- 🎤 노래방 채점 결과 모달 (전체화면에서도 보이도록 플레이어 안쪽에 둡니다) -->
+                <div id="scoreModal" class="hidden absolute inset-0 z-40 items-center justify-center p-2 sm:p-4 overflow-y-auto hide-scrollbar">
+                    <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md"></div>
+                    <div id="confettiLayer" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+                    <div class="score-modal-card relative w-full max-w-md my-auto rounded-2xl sm:rounded-3xl border-2 border-pink-500/60 bg-gradient-to-br from-slate-900 via-slate-900 to-purple-950 shadow-2xl shadow-pink-600/40 px-4 sm:px-6 py-4 sm:py-6 text-center overflow-hidden">
+                        <div class="absolute -top-20 -left-16 w-48 h-48 rounded-full bg-pink-600/25 blur-3xl pointer-events-none"></div>
+                        <div class="absolute -bottom-24 -right-16 w-48 h-48 rounded-full bg-purple-600/25 blur-3xl pointer-events-none"></div>
+
+                        <div class="relative">
+                            <div class="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-black tracking-[0.28em] text-pink-300 uppercase">
+                                <i class="fa-solid fa-microphone-lines"></i> 노래방 채점 결과
+                            </div>
+                            <div id="scoreSongTitle" class="mt-1.5 text-xs sm:text-sm font-bold text-slate-200 truncate px-2">곡 제목</div>
+
+                            <div class="mt-1 sm:mt-2 flex items-end justify-center gap-1">
+                                <span id="scoreValue" class="score-glow text-6xl sm:text-8xl leading-none font-black tabular-nums bg-gradient-to-b from-white via-pink-100 to-pink-500 bg-clip-text text-transparent">0</span>
+                                <span class="text-lg sm:text-2xl font-black text-pink-300 mb-1.5 sm:mb-3">점</span>
+                            </div>
+                            <div id="scoreGrade" class="text-sm sm:text-lg font-black text-amber-300 tracking-[0.25em]">A+</div>
+                            <p id="scoreComment" class="mt-1.5 text-[11px] sm:text-sm text-slate-300 leading-relaxed px-1 sm:px-2 min-h-[32px] sm:min-h-[40px]">코멘트</p>
+
+                            <div class="mt-2 sm:mt-3 flex items-center justify-center gap-1.5 flex-wrap text-[10px] sm:text-[11px]">
+                                <span id="scoreStatPart" class="bg-slate-800/80 border border-slate-700 rounded-full px-2.5 py-1 text-slate-300">🎤 참여율 --</span>
+                                <span id="scoreStatPower" class="bg-slate-800/80 border border-slate-700 rounded-full px-2.5 py-1 text-slate-300">🔊 성량 --</span>
+                            </div>
+
+                            <button onclick="closeScoreAndNext()" class="mt-3 sm:mt-5 w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-black py-2.5 sm:py-3 rounded-xl shadow-lg transition transform active:scale-[0.98] text-xs sm:text-sm">
+                                <i class="fa-solid fa-forward-step mr-1.5"></i>바로 다음 곡
+                            </button>
+                            <div class="mt-2 text-[10px] sm:text-[11px] text-slate-400">
+                                <span id="scoreCountdown">5</span>초 뒤 자동으로 다음 곡이 시작됩니다
+                            </div>
+                            <div class="mt-1.5 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                                <div id="scoreCountdownBar" class="h-full bg-gradient-to-r from-pink-500 to-purple-500" style="width:100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <!-- Queue Status -->
-            <div id="screenQueueSection" class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-1">
+            <!-- Queue Status + 오늘의 랭킹 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1">
+            <div id="screenQueueSection" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
                 <div class="flex justify-between items-center mb-3">
                     <h3 class="font-bold text-sm text-slate-300 flex items-center">
                         <i class="fa-solid fa-list-ol mr-2 text-purple-400"></i>예약 목록 (<span id="screenQueueCount">0</span>)
@@ -204,6 +281,20 @@
                 <div id="screenQueueList" class="space-y-2 max-h-48 overflow-y-auto hide-scrollbar text-sm">
                     <div class="text-slate-500 text-center py-6 text-xs">예약된 곡이 없습니다.</div>
                 </div>
+            </div>
+
+            <!-- 🏆 오늘의 노래방 TOP 5 -->
+            <div id="screenRankingSection" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-bold text-sm text-slate-300 flex items-center">
+                        🏆 오늘의 TOP 5
+                    </h3>
+                    <div class="text-[11px] text-slate-500" id="scoreRankingCount">0곡</div>
+                </div>
+                <div id="scoreRankingList" class="space-y-1.5 max-h-48 overflow-y-auto hide-scrollbar text-sm">
+                    <div class="text-slate-500 text-center py-6 text-xs">아직 기록이 없습니다 — 첫 곡을 불러보세요!</div>
+                </div>
+            </div>
             </div>
         </section>
 
@@ -227,17 +318,35 @@
             </div>
 
             <!-- Controller Playback Bar -->
-            <div id="remotePlaybackBar" class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
-                <div class="truncate mr-2">
-                    <div class="text-[10px] text-pink-400 font-semibold uppercase">현재 재생중</div>
-                    <div id="remoteNowPlayingTitle" class="text-xs font-bold text-slate-200 truncate">재생 중인 곡 없음</div>
+            <div id="remotePlaybackBar" class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                <div class="flex items-center justify-between">
+                    <div class="truncate mr-2">
+                        <div class="text-[10px] text-pink-400 font-semibold uppercase">현재 재생중</div>
+                        <div id="remoteNowPlayingTitle" class="text-xs font-bold text-slate-200 truncate">재생 중인 곡 없음</div>
+                    </div>
+                    <div class="flex items-center space-x-2 shrink-0">
+                        <button onclick="sendRemoteCommand('skip')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-700 transition flex items-center">
+                            <i class="fa-solid fa-forward-step mr-1"></i>다음곡
+                        </button>
+                        <button onclick="sendRemoteCommand('stop')" class="bg-red-950/60 hover:bg-red-900 text-red-300 px-3 py-1.5 rounded-lg text-xs font-bold border border-red-800/50 transition flex items-center">
+                            <i class="fa-solid fa-stop mr-1"></i>정지
+                        </button>
+                    </div>
                 </div>
-                <div class="flex items-center space-x-2 shrink-0">
-                    <button onclick="sendRemoteCommand('skip')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-700 transition flex items-center">
-                        <i class="fa-solid fa-forward-step mr-1"></i>다음곡
+
+                <!-- 간주점프 + 효과음 -->
+                <div class="mt-2.5 grid grid-cols-4 gap-1.5">
+                    <button onclick="sendJumpCommand()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-1 py-2 rounded-lg text-[11px] font-bold border border-slate-700 transition flex flex-col items-center justify-center leading-tight">
+                        <span class="text-base">⏩</span><span>간주점프</span>
                     </button>
-                    <button onclick="sendRemoteCommand('stop')" class="bg-red-950/60 hover:bg-red-900 text-red-300 px-3 py-1.5 rounded-lg text-xs font-bold border border-red-800/50 transition flex items-center">
-                        <i class="fa-solid fa-stop mr-1"></i>정지
+                    <button onclick="sendSfxCommand('clap')" class="bg-slate-800 hover:bg-slate-700 text-amber-200 px-1 py-2 rounded-lg text-[11px] font-bold border border-slate-700 transition active:scale-95 flex flex-col items-center justify-center leading-tight">
+                        <span class="text-base">👏</span><span>박수</span>
+                    </button>
+                    <button onclick="sendSfxCommand('tambourine')" class="bg-slate-800 hover:bg-slate-700 text-amber-200 px-1 py-2 rounded-lg text-[11px] font-bold border border-slate-700 transition active:scale-95 flex flex-col items-center justify-center leading-tight">
+                        <span class="text-base">🪘</span><span>탬버린</span>
+                    </button>
+                    <button onclick="sendSfxCommand('cheer')" class="bg-slate-800 hover:bg-slate-700 text-pink-200 px-1 py-2 rounded-lg text-[11px] font-bold border border-slate-700 transition active:scale-95 flex flex-col items-center justify-center leading-tight">
+                        <span class="text-base">🎉</span><span>환호</span>
                     </button>
                 </div>
             </div>
@@ -350,6 +459,7 @@
         let isPlayerReady = false;
         let isAudioUnlocked = false;
         let isTryingFallback = false;
+        let screenPlayState = -1;   // 유튜브 플레이어 현재 상태(채점 샘플링 게이트용)
 
         // 재생 오류 시 대체 반주 자동 재시도 상태
         const FALLBACK_MAX_ATTEMPTS = 5;   // 최대 5곡까지 순차 시도
@@ -368,6 +478,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             renderFavorites();
+            renderTopRanking();
         });
 
         function toggleModeSelection() {
@@ -389,6 +500,7 @@
             document.getElementById('hudPin').innerText = currentPin;
 
             updateConnectionBadge('온라인 (방 ' + currentPin + ')', 'emerald');
+            renderTopRanking();
             initMQTT(currentPin, onScreenMqttMessage, () => {
                 broadcastScreenState();
             });
@@ -468,8 +580,14 @@
         }
 
         function onPlayerStateChange(event) {
+            screenPlayState = event.data;
             if (event.data === YT.PlayerState.ENDED) {
-                playNextScreenSong();
+                // 정상 종료 → 노래방 점수 모달 (재생 오류로 넘어가는 경우는 ENDED가 오지 않습니다)
+                if (nowPlaying) {
+                    showScoreModal();
+                } else {
+                    playNextScreenSong();
+                }
             } else if (event.data === YT.PlayerState.PLAYING) {
                 // 재생 성공 → 대체 반주 시도 상태 초기화
                 finishFallback();
@@ -726,6 +844,9 @@
         function startScreenSong(song) {
             finishFallback();
             hideScreenError();
+            closeScoreModal();
+            resetScoreStats();
+            screenPlayState = -1;
             nowPlaying = song;
             document.getElementById('nowPlayingText').innerText = "재생중: " + song.title;
             document.getElementById('hudNowPlaying').innerText = song.title;
@@ -740,6 +861,9 @@
         }
 
         function playNextScreenSong() {
+            closeScoreModal();
+            resetScoreStats();
+            screenPlayState = -1;
             if (queue.length > 0) {
                 const nextSong = queue.shift();
                 startScreenSong(nextSong);
@@ -806,6 +930,15 @@
                 queue.splice(payload.index, 1);
                 renderScreenQueue();
                 broadcastScreenState();
+            } else if (payload.action === 'sfx') {
+                // 리모컨 박수·탬버린·환호 효과음
+                playSfx(payload.sfx);
+            } else if (payload.action === 'jump') {
+                // 리모컨 간주점프
+                jumpInterlude(payload.seconds || 15);
+            } else if (payload.action === 'priority') {
+                // 리모컨 우선예약: 맨 앞으로 올리기
+                moveQueueToFront(payload.index);
             }
         }
 
@@ -819,6 +952,633 @@
             const message = new Paho.MQTT.Message(JSON.stringify(state));
             message.destinationName = `karaoke/${currentPin}/state`;
             mqttClient.send(message);
+        }
+
+        // ==========================================
+        // 🎤 마이크 채점 & 노래방 점수 모달
+        // ==========================================
+        const MIC_SAMPLE_INTERVAL = 200;      // 200ms마다 음량 샘플링
+        const MIC_VOICE_THRESHOLD = 0.03;     // 목소리로 인정하는 RMS 임계치
+        const SCORE_AUTO_NEXT_SECONDS = 5;    // 점수 모달 자동 넘김 카운트다운
+
+        let micScore = {
+            enabled: false,        // 사용자가 버튼으로 켰는지
+            measuring: false,      // 실제로 마이크를 확보해 측정 중인지
+            stream: null,
+            audioCtx: null,
+            analyser: null,
+            floatBuffer: null,
+            byteBuffer: null,
+            timer: null,
+            stats: { samples: 0, active: 0, rmsSum: 0, rmsMax: 0 }
+        };
+        let scoreModalOpen = false;
+        let scoreCountdownTimer = null;
+        let scoreCountUpRaf = null;
+        let fxAudioCtx = null;
+
+        function resetScoreStats() {
+            micScore.stats = { samples: 0, active: 0, rmsSum: 0, rmsMax: 0 };
+        }
+
+        function setMicBtnState(state) {
+            const btn = document.getElementById('micScoreBtn');
+            const icon = document.getElementById('micScoreIcon');
+            const label = document.getElementById('micScoreLabel');
+            if (!btn || !icon || !label) return;
+
+            if (state === 'on') {
+                btn.className = 'bg-pink-600 hover:bg-pink-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center border border-pink-400/60 shadow shadow-pink-900/40 transition';
+                icon.className = 'fa-solid fa-microphone mr-1.5 mic-live';
+                label.innerText = '채점 마이크 ON';
+            } else if (state === 'connecting') {
+                btn.className = 'bg-slate-800 text-pink-200 font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center border border-pink-500/40 transition';
+                icon.className = 'fa-solid fa-circle-notch fa-spin mr-1.5';
+                label.innerText = '마이크 연결 중...';
+            } else if (state === 'fallback') {
+                btn.className = 'bg-amber-900/60 hover:bg-amber-800/70 text-amber-200 font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center border border-amber-600/50 transition';
+                icon.className = 'fa-solid fa-wand-magic-sparkles mr-1.5';
+                label.innerText = '재미 채점 ON';
+            } else {
+                btn.className = 'bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center border border-slate-700 transition';
+                icon.className = 'fa-solid fa-microphone-slash mr-1.5';
+                label.innerText = '채점 마이크 OFF';
+            }
+        }
+
+        async function toggleMicScoring() {
+            if (micScore.enabled) {
+                stopMicScoring();
+                showToast('🎤 채점 마이크를 껐습니다. 점수는 재미용으로 계산됩니다.');
+                return;
+            }
+
+            micScore.enabled = true;
+            micScore.measuring = false;
+            setMicBtnState('connecting');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                // 마이크를 쓸 수 없는 환경 → 재미용 자동 채점
+                setMicBtnState('fallback');
+                showToast('🎤 이 브라우저에서는 마이크를 쓸 수 없어 재미 채점으로 진행합니다.');
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
+                });
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) throw new Error('AudioContext를 지원하지 않습니다');
+
+                const audioCtx = new AudioCtx();
+                if (audioCtx.state === 'suspended') {
+                    try { await audioCtx.resume(); } catch (e) {}
+                }
+
+                const source = audioCtx.createMediaStreamSource(stream);
+                const analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 1024;
+                analyser.smoothingTimeConstant = 0.4;
+
+                // ⚠️ 중요: analyser(또는 source)를 audioCtx.destination에 절대 연결하지 않습니다.
+                //    연결하면 마이크 소리가 스피커로 나가 하울링(삐—)이 생깁니다. 측정 전용으로만 씁니다.
+                source.connect(analyser);
+
+                micScore.stream = stream;
+                micScore.audioCtx = audioCtx;
+                micScore.analyser = analyser;
+                micScore.floatBuffer = new Float32Array(analyser.fftSize);
+                micScore.byteBuffer = new Uint8Array(analyser.fftSize);
+                micScore.measuring = true;
+
+                resetScoreStats();
+                startMicSampling();
+                setMicBtnState('on');
+                showToast('🎤 채점 마이크 ON — 노래가 끝나면 점수가 나옵니다!');
+            } catch (err) {
+                console.warn('마이크 사용 불가 → 재미용 자동 채점으로 전환:', (err && err.name) ? err.name : err);
+                micScore.measuring = false;
+                micScore.analyser = null;
+                setMicBtnState('fallback');
+                showToast('🎤 마이크를 켤 수 없어 재미용 자동 채점으로 진행합니다.');
+            }
+        }
+
+        function stopMicScoring() {
+            micScore.enabled = false;
+            micScore.measuring = false;
+            if (micScore.timer) { clearInterval(micScore.timer); micScore.timer = null; }
+            if (micScore.stream) {
+                try { micScore.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+                micScore.stream = null;
+            }
+            if (micScore.audioCtx) {
+                try { micScore.audioCtx.close(); } catch (e) {}
+                micScore.audioCtx = null;
+            }
+            micScore.analyser = null;
+            resetScoreStats();
+            setMicBtnState('off');
+        }
+
+        function startMicSampling() {
+            if (micScore.timer) clearInterval(micScore.timer);
+            micScore.timer = setInterval(sampleMicLevel, MIC_SAMPLE_INTERVAL);
+        }
+
+        function readMicRms() {
+            const analyser = micScore.analyser;
+            if (!analyser) return 0;
+            if (typeof analyser.getFloatTimeDomainData === 'function' && micScore.floatBuffer) {
+                const buf = micScore.floatBuffer;
+                analyser.getFloatTimeDomainData(buf);
+                let sum = 0;
+                for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+                return Math.sqrt(sum / buf.length);
+            }
+            if (micScore.byteBuffer) {
+                const bytes = micScore.byteBuffer;
+                analyser.getByteTimeDomainData(bytes);
+                let sum = 0;
+                for (let i = 0; i < bytes.length; i++) {
+                    const v = (bytes[i] - 128) / 128;
+                    sum += v * v;
+                }
+                return Math.sqrt(sum / bytes.length);
+            }
+            return 0;
+        }
+
+        function sampleMicLevel() {
+            if (!micScore.measuring || !micScore.analyser) return;
+            if (!nowPlaying) return;
+            // 노래가 실제로 재생 중(PLAYING)일 때만 채점합니다.
+            if (typeof YT === 'undefined' || screenPlayState !== YT.PlayerState.PLAYING) return;
+
+            const rms = readMicRms();
+            if (!isFinite(rms)) return;
+
+            const st = micScore.stats;
+            st.samples += 1;
+            st.rmsSum += rms;
+            if (rms > st.rmsMax) st.rmsMax = rms;
+            if (rms >= MIC_VOICE_THRESHOLD) st.active += 1;
+        }
+
+        function randomInt(min, max) {
+            return min + Math.floor(Math.random() * (max - min + 1));
+        }
+
+        function calculateSongScore() {
+            const st = micScore.stats;
+            const haveMicData = micScore.enabled && micScore.measuring && st.samples >= 8;
+
+            // 마이크가 꺼졌거나 측정 표본이 부족하면 재미용 자동 채점 (82~99점)
+            if (!haveMicData) {
+                return {
+                    score: randomInt(82, 99),
+                    mic: false,
+                    participation: null,
+                    power: null,
+                    note: micScore.enabled ? '재미용 자동 채점' : '마이크 없이 재미 채점'
+                };
+            }
+
+            const participation = st.active / st.samples;   // 목소리가 잡힌 표본 비율
+            const avgRms = st.rmsSum / st.samples;          // 평균 음량
+
+            // 60% 이상 부르면 참여 만점, 성량은 평균 RMS로 환산
+            const partPoint = Math.min(1, participation / 0.6);
+            const powerPoint = Math.min(1, Math.max(0, (avgRms - 0.006) / 0.08));
+
+            let raw = 60 + partPoint * 28 + powerPoint * 12;  // 60 ~ 100
+            raw += Math.random() * 4 - 2;                     // 재미용 ±2 흔들림
+
+            return {
+                score: Math.max(60, Math.min(100, Math.round(raw))),
+                mic: true,
+                participation: participation,
+                power: avgRms,
+                note: '마이크 측정'
+            };
+        }
+
+        function gradeForScore(score) {
+            if (score >= 97) return 'S+';
+            if (score >= 93) return 'S';
+            if (score >= 88) return 'A+';
+            if (score >= 84) return 'A';
+            if (score >= 78) return 'B+';
+            if (score >= 72) return 'B';
+            if (score >= 66) return 'C';
+            return 'D';
+        }
+
+        function commentForScore(score, result) {
+            if (score >= 100) return '100점! 🎉 노래방 기계가 항복했습니다. 오늘부터 이 곡은 당신 겁니다.';
+            if (score >= 97) return '역대급 무대! 🏆 스피커가 박수 치고 있습니다.';
+            if (score >= 93) return '이 정도면 가수 데뷔 가능! 🎤 관객이 앙코르를 외칩니다.';
+            if (score >= 88) return '노래방 기계도 흥에 겨워 흔들렸습니다! 😎';
+            if (score >= 84) return '안정적인 라이브! 다음 곡은 90점대 노려봅시다. 💪';
+            if (score >= 78) return '분위기 메이커 등극! 흥은 만점입니다. 🕺';
+            if (score >= 72) return '괜찮아요! 셔플 한 번 돌리고 한 곡 더? 🎶';
+            if (score >= 66) return '이 곡은 원래 어려운 곡입니다… 아마도. 😅';
+            if (!result.mic) return '오늘은 운빨이 조금 아쉬웠습니다. 한 곡 더 부르면 올라갑니다! 🎲';
+            return '마이크가 잠깐 졸았나 봅니다. 다음 곡은 더 크게 불러봐요! 😴🎤';
+        }
+
+        function showScoreModal() {
+            if (scoreModalOpen) return;
+
+            const modal = document.getElementById('scoreModal');
+            if (!modal) return;
+
+            const result = calculateSongScore();
+            scoreModalOpen = true;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const songTitle = (nowPlaying && nowPlaying.title) ? nowPlaying.title : '방금 부른 노래';
+            document.getElementById('scoreSongTitle').innerText = songTitle;
+
+            // 🏆 오늘의 TOP 5 랭킹에 기록
+            recordScore(songTitle, result.score, result.mic);
+            document.getElementById('scoreValue').innerText = '0';
+            document.getElementById('scoreGrade').innerText = gradeForScore(result.score);
+            document.getElementById('scoreComment').innerText = commentForScore(result.score, result);
+
+            const partEl = document.getElementById('scoreStatPart');
+            const powerEl = document.getElementById('scoreStatPower');
+            if (result.mic) {
+                partEl.innerText = '🎤 참여율 ' + Math.round(result.participation * 100) + '%';
+                const powerPct = Math.max(0, Math.min(100, Math.round((result.power / 0.12) * 100)));
+                powerEl.innerText = '🔊 성량 ' + powerPct + '%';
+            } else {
+                partEl.innerText = '🎲 ' + result.note;
+                powerEl.innerText = '✨ 오늘의 기운 반영';
+            }
+
+            animateScoreCountUp(result.score);
+            launchConfetti(result.score);
+            playScoreFanfare();
+            startScoreCountdown();
+
+            // 한 곡에 대한 채점이 끝났으니 통계는 초기화 (다음 곡부터 새로 측정)
+            resetScoreStats();
+        }
+
+        function animateScoreCountUp(target) {
+            const el = document.getElementById('scoreValue');
+            if (!el) return;
+            if (scoreCountUpRaf) { cancelAnimationFrame(scoreCountUpRaf); scoreCountUpRaf = null; }
+
+            const duration = 1150;
+            const start = performance.now();
+            const tick = (ts) => {
+                const p = Math.min(1, (ts - start) / duration);
+                const eased = 1 - Math.pow(1 - p, 3);
+                el.innerText = Math.round(target * eased);
+                if (p < 1) {
+                    scoreCountUpRaf = requestAnimationFrame(tick);
+                } else {
+                    el.innerText = target;
+                    scoreCountUpRaf = null;
+                }
+            };
+            scoreCountUpRaf = requestAnimationFrame(tick);
+        }
+
+        function startScoreCountdown() {
+            if (scoreCountdownTimer) { clearInterval(scoreCountdownTimer); scoreCountdownTimer = null; }
+
+            let remain = SCORE_AUTO_NEXT_SECONDS;
+            const label = document.getElementById('scoreCountdown');
+            const bar = document.getElementById('scoreCountdownBar');
+            if (label) label.innerText = remain;
+            if (bar) {
+                bar.style.transition = 'none';
+                bar.style.width = '100%';
+                requestAnimationFrame(() => {
+                    bar.style.transition = 'width 1s linear';
+                    bar.style.width = (100 * (remain - 1) / remain) + '%';
+                });
+            }
+
+            scoreCountdownTimer = setInterval(() => {
+                remain -= 1;
+                if (remain <= 0) {
+                    clearInterval(scoreCountdownTimer);
+                    scoreCountdownTimer = null;
+                    closeScoreAndNext();
+                    return;
+                }
+                if (label) label.innerText = remain;
+                if (bar) bar.style.width = (100 * remain / SCORE_AUTO_NEXT_SECONDS) + '%';
+            }, 1000);
+        }
+
+        function closeScoreModal() {
+            if (scoreCountdownTimer) { clearInterval(scoreCountdownTimer); scoreCountdownTimer = null; }
+            if (scoreCountUpRaf) { cancelAnimationFrame(scoreCountUpRaf); scoreCountUpRaf = null; }
+            const modal = document.getElementById('scoreModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            const layer = document.getElementById('confettiLayer');
+            if (layer) layer.innerHTML = '';
+            scoreModalOpen = false;
+        }
+
+        function closeScoreAndNext() {
+            closeScoreModal();
+            if (fallbackAutoNextTimer) { clearTimeout(fallbackAutoNextTimer); fallbackAutoNextTimer = null; }
+            playNextScreenSong();
+        }
+
+        function launchConfetti(score) {
+            const layer = document.getElementById('confettiLayer');
+            if (!layer) return;
+            layer.innerHTML = '';
+
+            const colors = ['#f472b6', '#a78bfa', '#38bdf8', '#fbbf24', '#34d399', '#fb7185', '#f8fafc'];
+            const count = score >= 90 ? 90 : (score >= 80 ? 60 : 40);
+
+            for (let i = 0; i < count; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                const size = 6 + Math.random() * 8;
+                piece.style.left = (Math.random() * 100) + '%';
+                piece.style.width = size + 'px';
+                piece.style.height = (size * 0.5 + Math.random() * 10) + 'px';
+                piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.borderRadius = Math.random() > 0.6 ? '50%' : '2px';
+                piece.style.opacity = (0.85 + Math.random() * 0.15).toFixed(2);
+                piece.style.setProperty('--drift', (Math.random() * 160 - 80).toFixed(0) + 'px');
+                piece.style.animationDuration = (1.9 + Math.random() * 1.6).toFixed(2) + 's';
+                piece.style.animationDelay = (Math.random() * 0.55).toFixed(2) + 's';
+                layer.appendChild(piece);
+            }
+
+            setTimeout(() => { if (layer && !scoreModalOpen) layer.innerHTML = ''; }, 4200);
+        }
+
+        // ==========================================
+        // 팡파레 효과음 (Web Audio API — 드럼롤 + 팡파레)
+        // ==========================================
+        function getFxAudioCtx() {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            if (!fxAudioCtx) fxAudioCtx = new AudioCtx();
+            if (fxAudioCtx.state === 'suspended') {
+                try { fxAudioCtx.resume(); } catch (e) {}
+            }
+            return fxAudioCtx;
+        }
+
+        function playNoiseBurst(ctx, when, duration, gainValue, filterFreq) {
+            const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
+            const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < frames; i++) {
+                data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
+            }
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = filterFreq || 1800;
+            filter.Q.value = 0.8;
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.0001, when);
+            gain.gain.exponentialRampToValueAtTime(Math.max(0.001, gainValue), when + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            src.start(when);
+            src.stop(when + duration + 0.02);
+        }
+
+        function playTone(ctx, when, freq, duration, gainValue, type) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type || 'triangle';
+            osc.frequency.setValueAtTime(freq, when);
+            gain.gain.setValueAtTime(0.0001, when);
+            gain.gain.exponentialRampToValueAtTime(Math.max(0.001, gainValue), when + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(when);
+            osc.stop(when + duration + 0.03);
+        }
+
+        function playScoreFanfare() {
+            const ctx = getFxAudioCtx();
+            if (!ctx) return;
+            try {
+                const t0 = ctx.currentTime + 0.05;
+
+                // ① 드럼롤 — 점수 카운트업과 함께 긴장감을 만듭니다
+                const drumHits = 20;
+                const drumSpan = 0.95;
+                for (let i = 0; i < drumHits; i++) {
+                    const when = t0 + drumSpan * (i / drumHits);
+                    playNoiseBurst(ctx, when, 0.055, 0.05 + 0.16 * (i / drumHits), 1500 + 1800 * (i / drumHits));
+                }
+
+                // ② 심벌 + 팡파레 (도-미-솔-도)
+                const fanfareStart = t0 + drumSpan + 0.03;
+                playNoiseBurst(ctx, fanfareStart, 0.9, 0.13, 5200);
+
+                const melody = [
+                    { f: 523.25, t: 0.00, d: 0.22 },   // 도
+                    { f: 659.25, t: 0.14, d: 0.22 },   // 미
+                    { f: 783.99, t: 0.28, d: 0.22 },   // 솔
+                    { f: 1046.50, t: 0.42, d: 0.55 }   // 높은 도
+                ];
+                melody.forEach(n => playTone(ctx, fanfareStart + n.t, n.f, n.d, 0.12, 'triangle'));
+                [1046.5, 1318.51, 1567.98].forEach(f => playTone(ctx, fanfareStart + 0.42, f, 0.7, 0.05, 'sine'));
+            } catch (e) {
+                console.warn('팡파레 재생 실패:', e);
+            }
+        }
+
+        // ==========================================
+        // 🏆 오늘의 노래방 TOP 5 랭킹 (localStorage)
+        // ==========================================
+        const SCORE_HISTORY_KEY = 'karaoke_score_history_v1';
+
+        function todayDateKey() {
+            const d = new Date();
+            const pad = (n) => (n < 10 ? '0' + n : '' + n);
+            return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        }
+
+        function loadScoreHistory() {
+            const fresh = { date: todayDateKey(), items: [] };
+            try {
+                const saved = JSON.parse(localStorage.getItem(SCORE_HISTORY_KEY) || 'null');
+                // 날짜가 바뀌면 자동으로 새 기록 시작 (오늘의 랭킹)
+                if (!saved || saved.date !== fresh.date || !Array.isArray(saved.items)) return fresh;
+                return saved;
+            } catch (e) {
+                return fresh;
+            }
+        }
+
+        let scoreHistory = loadScoreHistory();
+
+        function saveScoreHistory() {
+            try { localStorage.setItem(SCORE_HISTORY_KEY, JSON.stringify(scoreHistory)); } catch (e) {}
+        }
+
+        function recordScore(title, score, isMic) {
+            scoreHistory.items.push({ title: title, score: score, mic: !!isMic, at: Date.now() });
+            // 오늘 기록은 최대 100곡까지만 보관
+            scoreHistory.items = scoreHistory.items.slice(-100);
+            saveScoreHistory();
+            renderTopRanking();
+        }
+
+        function renderTopRanking() {
+            const listEl = document.getElementById('scoreRankingList');
+            const countEl = document.getElementById('scoreRankingCount');
+            if (!listEl) return;
+
+            // 날짜가 바뀌었으면 새로 로드
+            if (scoreHistory.date !== todayDateKey()) scoreHistory = loadScoreHistory();
+            const items = scoreHistory.items || [];
+
+            if (countEl) countEl.innerText = items.length + '곡';
+
+            if (!items.length) {
+                listEl.innerHTML = '<div class="text-slate-500 text-center py-6 text-xs">아직 기록이 없습니다 — 첫 곡을 불러보세요!</div>';
+                return;
+            }
+
+            const medals = ['👑', '🥈', '🥉', '4', '5'];
+            const ranked = items.slice().sort((a, b) => (b.score - a.score) || (a.at - b.at)).slice(0, 5);
+
+            listEl.innerHTML = ranked.map((it, i) => `
+                <div class="flex items-center justify-between gap-2 bg-slate-950/60 border ${i === 0 ? 'border-pink-500/50' : 'border-slate-800'} rounded-lg px-2.5 py-1.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-5 text-center shrink-0 text-sm ${i === 0 ? 'text-pink-300' : 'text-slate-400'}">${medals[i]}</span>
+                        <span class="truncate text-xs ${i === 0 ? 'text-pink-100 font-bold' : 'text-slate-200'}">${escapeHtml(it.title)}</span>
+                    </div>
+                    <span class="shrink-0 text-xs font-black ${i === 0 ? 'text-pink-300' : 'text-slate-300'}">${it.score}점</span>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 👏 리모컨 효과음 (박수 / 탬버린 / 환호) + 시각 이펙트
+        // ==========================================
+        function playSfx(name) {
+            playSfxVisual(name);
+            const ctx = getFxAudioCtx();
+            if (!ctx) return;
+            try {
+                if (name === 'clap') playClapSound(ctx);
+                else if (name === 'tambourine') playTambourineSound(ctx);
+                else if (name === 'cheer') playCheerSound(ctx);
+            } catch (e) {
+                console.warn('효과음 재생 실패:', e);
+            }
+        }
+
+        function playSfxVisual(name) {
+            const layer = document.getElementById('sfxLayer');
+            if (!layer) return;
+            const emoji = name === 'clap' ? '👏' : (name === 'tambourine' ? '🪘' : '🎉');
+            const count = name === 'cheer' ? 9 : 6;
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('div');
+                el.className = 'sfx-float';
+                el.innerText = emoji;
+                el.style.fontSize = (18 + Math.random() * 22).toFixed(0) + 'px';
+                el.style.left = (8 + Math.random() * 80) + '%';
+                el.style.bottom = (5 + Math.random() * 40) + '%';
+                el.style.animationDuration = (1.1 + Math.random() * 0.7).toFixed(2) + 's';
+                el.style.animationDelay = (Math.random() * 0.25).toFixed(2) + 's';
+                layer.appendChild(el);
+            }
+            setTimeout(() => {
+                if (!layer) return;
+                // 이미 끝난 이펙트만 정리
+                Array.from(layer.children).forEach(c => c.remove());
+            }, 2600);
+        }
+
+        function playClapSound(ctx) {
+            const t0 = ctx.currentTime + 0.02;
+            const claps = 14;
+            for (let i = 0; i < claps; i++) {
+                // 사람들이 조금씩 어긋나게 치는 박수 느낌
+                const when = t0 + i * 0.075 + Math.random() * 0.03;
+                const gain = 0.06 + Math.random() * 0.07;
+                playNoiseBurst(ctx, when, 0.05 + Math.random() * 0.03, gain, 1400 + Math.random() * 2000);
+            }
+        }
+
+        function playTambourineSound(ctx) {
+            const t0 = ctx.currentTime + 0.02;
+            const hits = 4;
+            for (let i = 0; i < hits; i++) {
+                const when = t0 + i * 0.16;
+                // 징글(쉭—) : 높은 대역 노이즈
+                playNoiseBurst(ctx, when, 0.16, 0.1, 7200);
+                playNoiseBurst(ctx, when + 0.02, 0.1, 0.06, 9500);
+                // 가죽 타격(탁)
+                playTone(ctx, when, 190, 0.07, 0.05, 'square');
+            }
+        }
+
+        function playCheerSound(ctx) {
+            const t0 = ctx.currentTime + 0.02;
+            // 함성이 커졌다가 잦아드는 느낌: 노이즈를 여러 겹으로
+            for (let i = 0; i < 10; i++) {
+                const when = t0 + i * 0.06;
+                playNoiseBurst(ctx, when, 0.35 + Math.random() * 0.4, 0.05 + Math.random() * 0.05, 900 + Math.random() * 2200);
+            }
+            // 환호성 휘슬
+            playTone(ctx, t0 + 0.15, 1180, 0.45, 0.045, 'sine');
+            playTone(ctx, t0 + 0.28, 1560, 0.4, 0.035, 'sine');
+            // 짧은 북소리
+            playTone(ctx, t0, 120, 0.18, 0.07, 'sine');
+        }
+
+        // ==========================================
+        // ⏩ 간주점프 / 🔝 우선예약 (모니터 측 실행)
+        // ==========================================
+        function jumpInterlude(seconds) {
+            if (!nowPlaying) {
+                showToast('재생 중인 곡이 없습니다.');
+                return;
+            }
+            if (!ytPlayer || typeof ytPlayer.seekTo !== 'function') {
+                showToast('아직 플레이어가 준비되지 않았습니다.');
+                return;
+            }
+            try {
+                const cur = (typeof ytPlayer.getCurrentTime === 'function') ? ytPlayer.getCurrentTime() : 0;
+                ytPlayer.seekTo(cur + (seconds || 15), true);
+                showToast('⏩ 간주점프 +' + (seconds || 15) + '초');
+            } catch (e) {
+                console.warn('간주점프 실패:', e);
+            }
+        }
+
+        function moveQueueToFront(index) {
+            const idx = Number(index);
+            if (!Number.isInteger(idx) || idx < 0 || idx >= queue.length) return;
+            const moved = queue.splice(idx, 1)[0];
+            queue.unshift(moved);
+            renderScreenQueue();
+            broadcastScreenState();
         }
 
         // ==========================================
@@ -933,6 +1693,28 @@
 
         function executeRemoveQueue(index) {
             sendRemoteCommand('remove_queue', { index: index });
+        }
+
+        function executePriorityQueue(index) {
+            sendRemoteCommand('priority', { index: index });
+            showToast('🔝 예약 맨 앞으로 올렸습니다.');
+        }
+
+        function sendSfxCommand(sfx) {
+            if (!isRemoteVerified) {
+                showToast('먼저 모니터 태블릿과 연결해주세요.');
+                return;
+            }
+            sendRemoteCommand('sfx', { sfx: sfx });
+        }
+
+        function sendJumpCommand() {
+            if (!isRemoteVerified) {
+                showToast('먼저 모니터 태블릿과 연결해주세요.');
+                return;
+            }
+            sendRemoteCommand('jump', { seconds: 15 });
+            showToast('⏩ 간주점프 +15초');
         }
 
         // ==========================================
@@ -1053,6 +1835,9 @@
                         <h4 class="text-xs font-bold text-slate-100 truncate">${escapeHtml(song.title)}</h4>
                         <p class="text-[10px] text-slate-400 truncate">${escapeHtml(song.channelTitle)}</p>
                     </div>
+                    <button onclick="executePriorityQueue(${idx})" title="맨 앞으로 올리기" class="text-amber-400 hover:text-amber-300 px-1.5 py-1 text-[11px] font-bold rounded border border-amber-700/40 shrink-0">
+                        🔝
+                    </button>
                     <button onclick="executeRemoveQueue(${idx})" class="text-red-400 hover:text-red-300 px-2 py-1 text-xs">
                         <i class="fa-solid fa-trash-can"></i>
                     </button>
