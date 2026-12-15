@@ -328,6 +328,11 @@
             }
             return "";
         }
+        function resetYoutubeApiKey() {
+            try { localStorage.removeItem(YOUTUBE_API_KEY_STORAGE); } catch (e) {}
+            const key = getYoutubeApiKey();
+            if (key) executeSearch();
+        }
         const MQTT_BROKER = "broker.emqx.io";
         const MQTT_PORT = 8084;
 
@@ -967,6 +972,13 @@
             try {
                 const res = await fetch(url);
                 const data = await res.json();
+
+                if (!res.ok || data.error) {
+                    loading.classList.add('hidden');
+                    const errMsg = (data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+                    resultsList.innerHTML = `<div class="text-center py-6 px-3 text-red-400 text-xs leading-relaxed">검색 오류: ${escapeHtml(errMsg)}<br><button onclick="resetYoutubeApiKey()" class="mt-3 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700">API 키 다시 입력</button></div>`;
+                    return;
+                }
 
                 const candidateItems = (data.items || []).filter(it => it && it.id && it.id.videoId);
                 // videos.list로 임베드·지역 제한 영상을 미리 걸러 냄 (실패/0건이면 원본 유지)
