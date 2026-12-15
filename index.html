@@ -92,9 +92,10 @@
 
         /* ===== 리모컨 효과음 버스트 ===== */
         @keyframes sfxBurst {
-            0% { transform: translateY(10%) scale(0.4) rotate(-12deg); opacity: 0; }
-            18% { transform: translateY(-6%) scale(1.15) rotate(4deg); opacity: 1; }
-            100% { transform: translateY(-120%) scale(1.5) rotate(14deg); opacity: 0; }
+            0% { transform: translateY(26px) scale(0.5) rotate(-14deg); opacity: 0; }
+            15% { transform: translateY(0) scale(1.1) rotate(6deg); opacity: 1; }
+            70% { opacity: 1; }
+            100% { transform: translateY(-220px) scale(1.35) rotate(16deg); opacity: 0; }
         }
         .sfx-float { position: absolute; animation-name: sfxBurst; animation-timing-function: ease-out; animation-fill-mode: forwards; }
     </style>
@@ -1499,18 +1500,18 @@
                 const el = document.createElement('div');
                 el.className = 'sfx-float';
                 el.innerText = emoji;
-                el.style.fontSize = (18 + Math.random() * 22).toFixed(0) + 'px';
-                el.style.left = (8 + Math.random() * 80) + '%';
-                el.style.bottom = (5 + Math.random() * 40) + '%';
-                el.style.animationDuration = (1.1 + Math.random() * 0.7).toFixed(2) + 's';
-                el.style.animationDelay = (Math.random() * 0.25).toFixed(2) + 's';
+                el.style.fontSize = (22 + Math.random() * 26).toFixed(0) + 'px';
+                el.style.left = (6 + Math.random() * 84) + '%';
+                el.style.bottom = (10 + Math.random() * 45) + '%';
+                el.style.animationDuration = (1.6 + Math.random() * 0.8).toFixed(2) + 's';
+                el.style.animationDelay = (Math.random() * 0.3).toFixed(2) + 's';
                 layer.appendChild(el);
             }
             setTimeout(() => {
                 if (!layer) return;
                 // 이미 끝난 이펙트만 정리
                 Array.from(layer.children).forEach(c => c.remove());
-            }, 2600);
+            }, 3200);
         }
 
         function playClapSound(ctx) {
