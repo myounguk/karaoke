@@ -58,6 +58,14 @@
         .btn-del { background: #555; color: white; }
         
         .empty-msg { text-align: center; color: #666; padding: 30px 0; font-size: 0.9rem; }
+
+        /* 재생 오류 · 대체 반주 안내 바 */
+        .error-banner { display: none; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; background: #3b0a1c; border: 1px solid #ff0055; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; font-size: 0.8rem; }
+        .error-banner.show { display: flex; }
+        .error-text { flex: 1; min-width: 160px; color: #ffd9e5; line-height: 1.4; }
+        .error-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        .ctrl-btn.yt { background: #cc0000; }
+        .ctrl-btn.next { background: #444; }
     </style>
 </head>
 <body>
@@ -68,6 +76,15 @@
     <!-- 1. 유튜브 플레이어 -->
     <div class="player-container">
         <div id="player"></div>
+    </div>
+
+    <!-- 재생 불가 · 대체 반주 안내 -->
+    <div id="errorBanner" class="error-banner">
+        <div id="errorText" class="error-text">대체 반주를 찾는 중입니다...</div>
+        <div class="error-btns">
+            <button id="errorYoutubeBtn" class="ctrl-btn yt" onclick="openCurrentOnYoutube()">유튜브에서 열기</button>
+            <button id="errorNextBtn" class="ctrl-btn next" onclick="skipAfterError()">다음 곡</button>
+        </div>
     </div>
 
     <!-- 2. 상단 리모컨 (현재곡 표시 & 다음곡 넘기기) -->
@@ -141,6 +158,20 @@
     let player = null;
     let currentFilter = "TJ 노래방";
     let isPlaying = false;
+
+    // 현재 재생 곡 (재생 오류 시 원곡 보존용)
+    let currentSong = null;
+
+    // 재생 오류 → 대체 반주 자동 시도 상태
+    const FALLBACK_MAX_ATTEMPTS = 5;
+    let fbCandidates = [];
+    let fbTried = [];
+    let fbAttempts = 0;
+    let fbActive = false;
+    let fbResolving = false;
+    let fbSourceSong = null;
+    let fbErrorVideoId = null;
+    let fbTimer = null;
     
     // 데이터 상태 관리
     let searchCache = {}; // 검색 결과 캐싱
@@ -159,7 +190,8 @@
                 'origin': window.location.origin
             },
             events: {
-                'onStateChange': onPlayerStateChange
+                'onStateChange': onPlayerStateChange,
+                'onError': onPlayerError
             }
         });
     }
@@ -171,12 +203,19 @@
             playNextReservedSong();
         } else if (event.data === YT.PlayerState.PLAYING) {
             isPlaying = true;
+            if (fbActive || fbAttempts > 0) {
+                const t = currentSong ? currentSong.title : '';
+                document.getElementById('nowPlayingText').innerText = `▶ 재생중: ${t}`;
+            }
+            finishFallback();
         }
     }
 
     // 재생 함수
     function playSong(videoId, title) {
         if (!player) return;
+        finishFallback();
+        currentSong = { videoId: videoId, title: title, channel: '' };
         player.loadVideoById(videoId);
         document.getElementById('nowPlayingText').innerText = `▶ 재생중: ${title}`;
         isPlaying = true;
@@ -218,6 +257,204 @@
             document.getElementById('nowPlayingText').innerText = "🎵 대기 중...";
             isPlaying = false;
         }
+    }
+
+    // ===== 재생 오류 대체 반주 자동 시도 =====
+    function isPlayableInKorea(video) {
+        if (!video || !video.status) return true;
+        if (video.status.embeddable === false) return false;
+        if (video.status.privacyStatus === 'private') return false;
+        const rr = video.contentDetails && video.contentDetails.regionRestriction;
+        if (rr) {
+            if (Array.isArray(rr.blocked) && rr.blocked.indexOf('KR') !== -1) return false;
+            if (Array.isArray(rr.allowed) && rr.allowed.indexOf('KR') === -1) return false;
+        }
+        return true;
+    }
+
+    async function fetchPlayableIdSet(videoIds, apiKey) {
+        const ids = (videoIds || []).filter(Boolean);
+        if (!ids.length || !apiKey) return null;
+        const playable = new Set();
+        try {
+            for (let i = 0; i < ids.length; i += 50) {
+                const chunk = ids.slice(i, i + 50);
+                const url = `https://www.googleapis.com/youtube/v3/videos?part=status,contentDetails&id=${chunk.join(',')}&key=${apiKey}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (!res.ok || data.error) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+                (data.items || []).forEach(v => { if (isPlayableInKorea(v)) playable.add(v.id); });
+            }
+            return playable;
+        } catch (err) {
+            console.warn('videos.list 사전 필터 실패 — 필터링 없이 진행:', err);
+            return null;
+        }
+    }
+
+    async function filterPlayableItems(items, apiKey) {
+        const list = (items || []).filter(it => it && it.id && it.id.videoId);
+        if (!list.length) return list;
+        const playable = await fetchPlayableIdSet(list.map(it => it.id.videoId), apiKey);
+        if (!playable) return list;
+        const kept = list.filter(it => playable.has(it.id.videoId));
+        if (!kept.length) {
+            console.warn('사전 필터로 결과가 0건이 되어 원본 목록을 유지합니다.');
+            return list;
+        }
+        return kept;
+    }
+
+    function buildFallbackTitle(title) {
+        return (title || '')
+            .replace(/\[.*?\]|\(.*?\)/g, '')
+            .replace(/TJ|KY|금영|태진|노래방|MR|반주|Official/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    async function findFallbackCandidates(cleanTitle, excludeIds) {
+        const apiKey = getYoutubeApiKey();
+        if (!apiKey || !cleanTitle) return [];
+        const queries = [`${cleanTitle} 노래방 MR 가사`, `${cleanTitle} 노래방`];
+        const picked = [];
+        const seen = new Set(excludeIds || []);
+
+        for (const q of queries) {
+            if (picked.length >= FALLBACK_MAX_ATTEMPTS) break;
+            try {
+                const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=10&q=${encodeURIComponent(q)}&type=video&videoEmbeddable=true&key=${apiKey}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (!res.ok || data.error || !data.items) continue;
+                const fresh = data.items.filter(it => it.id && it.id.videoId && !seen.has(it.id.videoId));
+                const playable = await filterPlayableItems(fresh, apiKey);
+                playable.forEach(it => {
+                    if (picked.length >= FALLBACK_MAX_ATTEMPTS) return;
+                    const vid = it.id.videoId;
+                    if (seen.has(vid)) return;
+                    seen.add(vid);
+                    picked.push({
+                        videoId: vid,
+                        title: (it.snippet.title || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'"),
+                        channelTitle: it.snippet.channelTitle || ''
+                    });
+                });
+            } catch (err) {
+                console.warn('대체 반주 검색 실패:', err);
+            }
+        }
+        return picked;
+    }
+
+    function showPlaybackError(msg, showYoutube, showNext) {
+        document.getElementById('errorText').innerText = msg;
+        document.getElementById('errorBanner').classList.add('show');
+        document.getElementById('errorYoutubeBtn').style.display = showYoutube ? '' : 'none';
+        document.getElementById('errorNextBtn').style.display = showNext ? '' : 'none';
+    }
+
+    function hidePlaybackError() {
+        const banner = document.getElementById('errorBanner');
+        if (banner) banner.classList.remove('show');
+    }
+
+    function finishFallback() {
+        fbActive = false;
+        fbResolving = false;
+        fbCandidates = [];
+        fbTried = [];
+        fbAttempts = 0;
+        fbSourceSong = null;
+        fbErrorVideoId = null;
+        if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
+        hidePlaybackError();
+    }
+
+    async function onPlayerError(event) {
+        console.warn('YouTube Player Error (Code ' + (event && event.data) + ')');
+
+        if (!currentSong) {
+            showPlaybackError('재생할 수 없는 영상입니다. 다음 곡으로 넘어갑니다.', false, false);
+            scheduleNextAfterError(2500);
+            return;
+        }
+        if (fbResolving) return;
+        if (fbActive) {
+            // 이미 대체 반주를 시도하는 중 → 다음 후보로
+            tryNextFallback();
+            return;
+        }
+
+        fbActive = true;
+        fbResolving = true;
+        fbCandidates = [];
+        fbTried = [currentSong.videoId];
+        fbAttempts = 0;
+        fbSourceSong = Object.assign({}, currentSong);
+        fbErrorVideoId = currentSong.videoId;
+
+        showPlaybackError(`'${currentSong.title}' 재생이 제한된 영상입니다. 대체 반주를 찾는 중입니다...`, true, false);
+        fbCandidates = await findFallbackCandidates(buildFallbackTitle(currentSong.title), fbTried);
+        fbResolving = false;
+
+        if (!fbCandidates.length) {
+            giveUpFallback('대체 반주를 찾지 못했습니다.');
+            return;
+        }
+        tryNextFallback();
+    }
+
+    function tryNextFallback() {
+        while (fbCandidates.length > 0) {
+            const cand = fbCandidates.shift();
+            if (!cand || !cand.videoId) continue;
+            if (fbTried.indexOf(cand.videoId) !== -1) continue;
+            if (fbAttempts >= FALLBACK_MAX_ATTEMPTS) break;
+
+            fbTried.push(cand.videoId);
+            fbAttempts += 1;
+
+            currentSong.videoId = cand.videoId;
+            if (cand.title) currentSong.title = cand.title;
+            if (cand.channelTitle) currentSong.channel = cand.channelTitle;
+
+            showPlaybackError(`대체 반주 ${fbAttempts}/${FALLBACK_MAX_ATTEMPTS} 시도 중... (${cand.channelTitle || '대체 영상'})`, true, false);
+            document.getElementById('nowPlayingText').innerText = `▶ 대체 반주 ${fbAttempts}/${FALLBACK_MAX_ATTEMPTS} 시도 중: ${currentSong.title}`;
+            if (player) { try { player.loadVideoById(cand.videoId); } catch (e) { console.warn(e); } }
+            return;
+        }
+        giveUpFallback('모든 대체 반주를 재생하지 못했습니다.');
+    }
+
+    function giveUpFallback(reason) {
+        fbResolving = false;
+        fbActive = true; // 이 곡에서는 더 이상 자동 재시도하지 않음
+        fbCandidates = [];
+        showPlaybackError(`${reason} [유튜브에서 열기]로 확인하시거나 [다음 곡]으로 넘어가세요.`, true, true);
+        scheduleNextAfterError(8000);
+    }
+
+    function scheduleNextAfterError(ms) {
+        if (fbTimer) clearTimeout(fbTimer);
+        fbTimer = setTimeout(() => {
+            fbTimer = null;
+            playNextReservedSong();
+        }, ms);
+    }
+
+    function skipAfterError() {
+        if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
+        playNextReservedSong();
+    }
+
+    function openCurrentOnYoutube() {
+        const vid = fbErrorVideoId
+            || (fbSourceSong && fbSourceSong.videoId)
+            || (currentSong && currentSong.videoId);
+        if (!vid) return;
+        if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
+        window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(vid), '_blank', 'noopener');
     }
 
     // 애창곡 저장/해제 토글
@@ -316,7 +553,7 @@
             list.innerHTML = '<div class="empty-msg" style="color:#ffbb33;">YouTube API 키가 설정되지 않아 검색할 수 없습니다. 키를 입력하면 이 기기에만 저장됩니다.</div>';
             return;
         }
-        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=12&q=${encodeURIComponent(fullQuery)}&type=video&key=${API_KEY}`;
+        const requestUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=12&q=${encodeURIComponent(fullQuery)}&type=video&videoEmbeddable=true&key=${API_KEY}`;
 
         try {
             const res = await fetch(requestUrl);
@@ -333,7 +570,16 @@
             }
 
             list.innerHTML = '';
-            data.items.forEach(item => {
+            const candidateItems = (data.items || []).filter(it => it && it.id && it.id.videoId);
+            // videos.list로 임베드·지역 제한 영상을 미리 걸러 냄 (실패/0건이면 원본 유지)
+            const playableItems = candidateItems.length
+                ? await filterPlayableItems(candidateItems, API_KEY)
+                : [];
+            if (!playableItems.length) {
+                list.innerHTML = '<div class="empty-msg">검색 결과가 없습니다.</div>';
+                return;
+            }
+            playableItems.forEach(item => {
                 const vid = item.id.videoId;
                 const songData = {
                     videoId: vid,
