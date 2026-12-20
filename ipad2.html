@@ -389,11 +389,17 @@
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
 
+    /* 가로 모드(1024x768): 예약 목록 패널 높이를 왼쪽(플레이어+현재곡) 영역과 맞춤 */
+    @media (orientation: landscape) and (min-width: 901px) {
+        #queuePanel { min-height: 486px; }
+    }
+
     /* ===== 세로 모드(768x1024) 및 좁은 화면: 1단 레이아웃 ===== */
     @media (orientation: portrait), (max-width: 900px) {
         #layout, #playerCol, #queueCol { display: block; width: auto; }
         #playerCol { padding-right: 0; }
         #queueCol { margin-top: 12px; }
+        #queuePanel { min-height: 0; }
         .queue-list { max-height: 310px; }
         .brand-sub { display: none; }
         .pin-label { display: none; }
