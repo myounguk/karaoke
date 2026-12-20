@@ -888,7 +888,7 @@
         queue.unshift(moved);
         renderQueue();
         broadcastState();
-        showToast('🔝 예약을 맨 앞으로 올렸습니다.');
+        showToast('▲ 예약을 맨 앞으로 올렸습니다.');
     }
 
     /* ============================================================
@@ -1167,7 +1167,7 @@
                     '<div class="q-ch">' + escapeHtml(song.channelTitle || '') + '</div>' +
                 '</div>' +
                 '<div class="q-act">' +
-                    '<button type="button" class="q-btn q-prio" data-act="priority" data-idx="' + i + '" title="맨 앞으로">🔝</button>' +
+                    '<button type="button" class="q-btn q-prio" data-act="priority" data-idx="' + i + '" title="맨 앞으로">▲</button>' +
                     '<button type="button" class="q-btn q-del" data-act="remove" data-idx="' + i + '" title="삭제">✕</button>' +
                 '</div>' +
             '</div>';
